@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 
 import { AppShell } from "./components/shell/AppShell";
+import { useT } from "./i18n";
 import { health as fetchHealth, getVersion } from "./lib/api";
 import { useRoute } from "./lib/router";
 import type { AppVersion, HealthStatus, Mode } from "./lib/types";
@@ -15,10 +16,9 @@ import { Home } from "./pages/Home";
 import { Planning } from "./pages/Planning";
 import { WhatsApp } from "./pages/WhatsApp";
 
-const NOT_FOUND = "Esa página no existe; te llevamos a la entrada.";
-
 export default function App() {
   const { route, notFound } = useRoute();
+  const t = useT();
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [version, setVersion] = useState<AppVersion | null>(null);
 
@@ -50,22 +50,15 @@ export default function App() {
   }, [notFound]);
 
   useEffect(() => {
-    const titles: Record<string, string> = {
-      "/": "Valer-IA · plataforma de agentes de Manuelita",
-      "/agente": "Agente · Valer-IA",
-      "/planificacion": "Planificación industrial · Valer-IA",
-      "/evidencia": "Evidencia técnica · Valer-IA",
-      "/whatsapp": "WhatsApp · Valer-IA",
-    };
-    document.title = titles[route];
-  }, [route]);
+    document.title = t.shell.titles[route];
+  }, [route, t]);
 
   const mode: Mode = health && !health.configured ? "demo" : "real";
 
   return (
     <AppShell
       demo={mode === "demo"}
-      notice={notFound ? NOT_FOUND : null}
+      notice={notFound ? t.shell.notFound : null}
       route={route}
       version={version}
     >

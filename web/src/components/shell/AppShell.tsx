@@ -2,13 +2,17 @@
  * Marco común de la plataforma (spec 031): navegación centrada fija (nav-centre), barra de estado en las
  * áreas de trabajo y un pie que reúne el cierre y los enlaces (footer-statement), con la declaración
  * académica en todas las áreas, la etiqueta sintética en planificación y la línea de créditos de fotos.
+ * Spec 039: los textos salen del diccionario del idioma activo y el selector de idioma está en la barra y en
+ * el menú móvil. Las constantes exportadas conservan el español para quien las importe.
  */
 import { useEffect, useState, type ReactNode } from "react";
 
-import { PHOTO_CREDITS_LINE, PHOTO_CREDITS_URL } from "../../data/photos";
-import { audienceLabel, usePlatform } from "../../lib/platform";
+import { PHOTO_CREDITS_URL } from "../../data/photos";
+import { useT, type Messages } from "../../i18n";
+import { usePlatform } from "../../lib/platform";
 import { Link, type Route } from "../../lib/router";
 import type { AppVersion } from "../../lib/types";
+import { LanguageSwitch } from "./LanguageSwitch";
 
 export const ACADEMIC_NOTE =
   "Proyecto académico de la Maestría en IA y Ciencia de Datos (UAO). No es un canal oficial de Manuelita.";
@@ -25,21 +29,22 @@ export const AREAS: { route: Route; label: string }[] = [
 
 function SiteNav({ route, demo }: { route: Route; demo: boolean }) {
   const [open, setOpen] = useState(false);
+  const t = useT();
 
   useEffect(() => setOpen(false), [route]);
 
   return (
     <header className="site-nav" data-open={open || undefined}>
       <div className="wrap site-nav__bar">
-        <Link aria-label="Valer-IA, entrada" className="site-nav__brand" to="/">
+        <Link aria-label={t.shell.brandLabel} className="site-nav__brand" to="/">
           Valer-IA
         </Link>
-        <nav aria-label="Áreas de la plataforma" id="areas">
+        <nav aria-label={t.shell.navLabel} id="areas">
           <ul className="site-nav__links">
             {AREAS.map((area) => (
               <li key={area.route}>
                 <Link aria-current={area.route === route ? "page" : undefined} to={area.route}>
-                  {area.label}
+                  {t.shell.areas[area.route]}
                 </Link>
               </li>
             ))}
@@ -47,16 +52,18 @@ function SiteNav({ route, demo }: { route: Route; demo: boolean }) {
         </nav>
         <div className="site-nav__end">
           {demo ? (
-            <span
-              className="site-nav__demo"
-              title="Respuestas guionadas, sin llamar al modelo ni gastar la clave"
-            >
-              Modo demostración: respuestas guionadas
+            <span className="site-nav__demo" title={t.shell.demoTitle}>
+              {/* Spec 039: entre 1280 y 1439 px se ve la versión corta; la completa queda para lectores. */}
+              <span className="site-nav__demo-full">{t.shell.demo}</span>
+              <span aria-hidden="true" className="site-nav__demo-short">
+                {t.shell.demoShort}
+              </span>
             </span>
           ) : null}
+          <LanguageSwitch className="site-nav__lang" />
           {route !== "/agente" ? (
             <Link className="btn" to="/agente">
-              {PRIMARY_ACTION}
+              {t.shell.primaryAction}
             </Link>
           ) : null}
           <button
@@ -66,7 +73,7 @@ function SiteNav({ route, demo }: { route: Route; demo: boolean }) {
             onClick={() => setOpen((value) => !value)}
             type="button"
           >
-            {open ? "Cerrar el menú" : "Menú"}
+            {open ? t.shell.menuClose : t.shell.menuOpen}
           </button>
         </div>
       </div>
@@ -76,18 +83,19 @@ function SiteNav({ route, demo }: { route: Route; demo: boolean }) {
 
 export function TopBar() {
   const { audience } = usePlatform();
+  const t = useT();
   return (
     <div className="top-bar">
       <span className="profile-chip" data-testid="active-profile">
-        Perfil: {audienceLabel(audience)}
+        {t.shell.profile(t.shell.audiences[audience] ?? audience)}
       </span>
     </div>
   );
 }
 
-function versionText(version: AppVersion): string {
-  const web = version.web === "ok" ? "" : " · la web compilada está desactualizada: ejecuta make app";
-  return `Versión ${version.commit}${web}`;
+function versionText(version: AppVersion, t: Messages): string {
+  const web = version.web === "ok" ? "" : t.shell.staleBuild;
+  return `${t.shell.version(version.commit)}${web}`;
 }
 
 interface FooterProps {
@@ -97,17 +105,18 @@ interface FooterProps {
 
 export function SiteFooter({ route, version }: FooterProps) {
   const home = route === "/";
+  const t = useT();
   return (
     <footer className="closing">
       <div className="wrap">
         {home ? (
           <section aria-labelledby="cierre-title" className="closing__close" id="cierre">
             <h2 className="closing__statement" id="cierre-title">
-              Pregunta lo que necesitas saber de Manuelita
+              {t.shell.closingStatement}
             </h2>
             <div>
               <Link className="btn" to="/agente">
-                {PRIMARY_ACTION}
+                {t.shell.primaryAction}
               </Link>
             </div>
           </section>
@@ -115,33 +124,35 @@ export function SiteFooter({ route, version }: FooterProps) {
         <div className="closing__links">
           <div>
             <p className="closing__brand">Valer-IA</p>
-            <p className="closing__note">{ACADEMIC_NOTE}</p>
+            <p className="closing__note">{t.shell.academicNote}</p>
             {route === "/planificacion" ? (
-              <p className="closing__note closing__synthetic">{SYNTHETIC_LABEL}</p>
+              <p className="closing__note closing__synthetic">{t.shell.syntheticLabel}</p>
             ) : null}
           </div>
-          <nav aria-label="Pie de página">
-            <p className="closing__heading">Áreas</p>
+          <nav aria-label={t.shell.footerLabel}>
+            <p className="closing__heading">{t.shell.footerAreas}</p>
             <ul>
               {AREAS.map((area) => (
                 <li key={area.route}>
                   <Link className="text-link" to={area.route}>
-                    {area.label}
+                    {t.shell.areas[area.route]}
                   </Link>
                 </li>
               ))}
             </ul>
           </nav>
           <div>
-            <p className="closing__heading">Canales</p>
+            <p className="closing__heading">{t.shell.footerChannels}</p>
             <ul>
               <li>
                 <Link className="text-link" to="/agente">
-                  Web: conversación con el agente
+                  {t.shell.channelWeb}
                 </Link>
               </li>
               <li>
-                <span>WhatsApp: el número del proyecto</span>
+                <Link className="text-link" to="/whatsapp">
+                  {t.shell.channelWhatsApp}
+                </Link>
               </li>
             </ul>
           </div>
@@ -150,10 +161,10 @@ export function SiteFooter({ route, version }: FooterProps) {
           <p>
             Valer-IA {new Date().getFullYear()} ·{" "}
             <a className="text-link" href={PHOTO_CREDITS_URL}>
-              {PHOTO_CREDITS_LINE}
+              {t.shell.photoCredits}
             </a>
           </p>
-          {version ? <p data-testid="app-version">{versionText(version)}</p> : null}
+          {version ? <p data-testid="app-version">{versionText(version, t)}</p> : null}
         </div>
       </div>
     </footer>
@@ -172,10 +183,11 @@ export function AppShell({ route, demo, notice, version, children }: AppShellPro
   const home = route === "/";
   // La entrada y la pestaña WhatsApp (spec 032) no usan la barra del perfil activo.
   const bare = home || route === "/whatsapp";
+  const t = useT();
   return (
     <div className="site-shell" data-route={route}>
       <a className="skip-link" href="#contenido">
-        Saltar al contenido
+        {t.shell.skipLink}
       </a>
       <SiteNav demo={demo} route={route} />
       {bare ? null : <TopBar />}

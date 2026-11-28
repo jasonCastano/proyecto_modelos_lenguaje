@@ -6,8 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { PHOTOS, photoSrc, photoSrcSet } from "../../data/photos";
-
-const PHRASE = "Cada dato, con su fuente.";
+import { useT } from "../../i18n";
 
 function scatter(index: number): React.CSSProperties {
   // Desplazamientos deterministas (sin azar), para que la primera pintura sea estable.
@@ -23,6 +22,8 @@ function scatter(index: number): React.CSSProperties {
 }
 
 export function Statement() {
+  const t = useT();
+  const phrase = t.home.statement.phrase;
   const ref = useRef<HTMLHeadingElement>(null);
   const [assembled, setAssembled] = useState(false);
 
@@ -59,13 +60,13 @@ export function Statement() {
       <div className="wrap statement__wrap">
         <div className="statement__text">
         <h2
-          aria-label={PHRASE}
+          aria-label={phrase}
           className="statement__line"
           data-assembled={assembled || undefined}
           id="frase-title"
           ref={ref}
         >
-          {PHRASE.split(" ").map((word, w, words) => {
+          {phrase.split(" ").map((word, w, words) => {
             const before = words.slice(0, w).join(" ").length + (w > 0 ? 1 : 0);
             return (
               <span aria-hidden="true" className="statement__word" key={`${word}-${w}`}>
@@ -80,12 +81,12 @@ export function Statement() {
           })}
         </h2>
         <p className="statement__sub">
-          Sin evidencia en el corpus, Valer-IA lo dice y te da el canal oficial.
+          {t.home.statement.sub}
         </p>
         </div>
         <div className="photo statement__photo">
           <img
-            alt={PHOTOS.azucar.alt}
+            alt={t.home.photoAlts.azucar ?? PHOTOS.azucar.alt}
             data-source="stand-in"
             data-subject={PHOTOS.azucar.subject}
             decoding="async"

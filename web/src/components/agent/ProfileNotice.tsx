@@ -4,23 +4,25 @@
  * consola de planificación.
  */
 import { audienceCard } from "../../data/profileSuggestions";
+import { useLanguage, useT } from "../../i18n";
 import { Link } from "../../lib/router";
 
 export function ProfileNotice({ audience }: { audience: string }) {
-  const card = audienceCard(audience);
+  const t = useT().agent.notice;
+  const card = audienceCard(audience, useLanguage().language);
   const planner = card.key === "planificador";
   return (
     <p aria-live="polite" className="profile-notice" data-testid="profile-notice">
       <span>
-        Te atiende como {card.label}.{planner ? null : ` ${card.canAsk}`}
+        {t.servedAs(card.label)}{planner ? null : ` ${card.canAsk}`}
       </span>
       {planner ? (
         <>
           <span className="profile-notice__synthetic">
-            Los datos de planta son sintéticos, no la operación real de Manuelita.
+            {t.synthetic}
           </span>
           <Link className="action action--quiet" to="/planificacion">
-            Abrir la planificación
+            {t.openPlanning}
           </Link>
         </>
       ) : null}

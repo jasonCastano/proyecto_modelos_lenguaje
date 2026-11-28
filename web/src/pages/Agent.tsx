@@ -12,6 +12,7 @@ import { ProfilePicker } from "../components/agent/ProfilePicker";
 import { ProfileSuggestions } from "../components/agent/ProfileSuggestions";
 import { SourcesPanel } from "../components/agent/SourcesPanel";
 import { ChatView } from "../components/ChatView";
+import { useT } from "../i18n";
 import { getProfiles } from "../lib/chat";
 import { AUDIENCES, queueMessage, setAudience, takeOutbox, usePlatform } from "../lib/platform";
 import { visitUser } from "../lib/session";
@@ -25,6 +26,7 @@ const FALLBACK: ProfileOption[] = AUDIENCES.map((item) => ({
 }));
 
 export function Agent({ mode }: { mode: Mode }) {
+  const t = useT();
   const { audience, outbox } = usePlatform();
   const [options, setOptions] = useState<ProfileOption[]>(FALLBACK);
   const [turn, setTurn] = useState<ChatTurn | null>(null);
@@ -53,10 +55,8 @@ export function Agent({ mode }: { mode: Mode }) {
   return (
     <div className="agent">
       <header className="area-head">
-        <h1 className="type-display area-head__title">Habla con Valer-IA</h1>
-        <p className="area-head__lead">
-          Elige con qué perfil te atiende. Puedes cambiarlo cuando quieras sin perder la conversación.
-        </p>
+        <h1 className="type-display area-head__title">{t.shell.primaryAction}</h1>
+        <p className="area-head__lead">{t.agent.page.lead}</p>
       </header>
       <ProfilePicker onChange={setAudience} options={options} value={effective} />
       <ProfileNotice audience={effective} />
@@ -83,9 +83,9 @@ export function Agent({ mode }: { mode: Mode }) {
           onClick={() => setDrawerOpen((open) => !open)}
           type="button"
         >
-          {drawerOpen ? "Ocultar fuentes y memoria" : "Fuentes y memoria"}
+          {drawerOpen ? t.agent.page.drawerHide : t.agent.page.drawerShow}
         </button>
-        <aside aria-label="Fuentes, memoria y sugerencias" className="agent__side" id="agent-side">
+        <aside aria-label={t.agent.page.sideLabel} className="agent__side" id="agent-side">
           <ProfileSuggestions
             audience={effective}
             disabled={false}

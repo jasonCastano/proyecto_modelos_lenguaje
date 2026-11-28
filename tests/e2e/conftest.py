@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -86,7 +87,8 @@ def base_url() -> Iterator[str]:
             process.kill()
 
 
-PITCH_VIDEO = "**/media/pitch-valeria.mp4"
+# Spec 039: también la versión en inglés (pitch-valeria.en.mp4).
+PITCH_VIDEO = re.compile(r".*/media/pitch-valeria(\.en)?\.mp4$")
 
 
 def _pitch_video_missing(route: Route) -> None:
@@ -115,7 +117,14 @@ def browser() -> Iterator[Browser]:
         except Exception as exc:
             pytest.skip(f"Chrome no disponible para E2E: {exc}")
         new_context = instance.new_context
-        instance.new_context = lambda *a, **kw: skip_pitch_video(new_context(*a, **kw))  # type: ignore[method-assign]
+
+        def spanish_context(*args: object, **kwargs: object) -> BrowserContext:
+            # Spec 039: Chrome dice que está en inglés y la web usaría el inglés en la primera
+            # visita; las pruebas existentes son en español. Las de inglés pasan su `locale`.
+            kwargs.setdefault("locale", "es-CO")
+            return skip_pitch_video(new_context(*args, **kwargs))
+
+        instance.new_context = spanish_context  # type: ignore[method-assign]
         yield instance
         instance.close()
 

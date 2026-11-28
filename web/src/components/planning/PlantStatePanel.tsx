@@ -1,29 +1,25 @@
 /** Estado de planta de la semana (spec 026, FR-011): capacidades, caña e inventarios sintéticos. */
-import { AREA_LABEL, fmt } from "../../lib/planningFormat";
+import { useT } from "../../i18n";
+import { areaLabel, fmt } from "../../lib/planningFormat";
 import type { PlantSnapshot } from "../../lib/types";
 
-const INVENTORY_LABEL: Record<string, string> = {
-  sugar_t: "Azúcar en bodega (t)",
-  ethanol_l: "Etanol en tanques (L)",
-  molasses_t: "Miel (t)",
-};
-
 export function PlantStatePanel({ snapshot }: { snapshot: PlantSnapshot }) {
+  const t = useT().planning.plant;
   return (
     <section aria-labelledby="plant-title" className="plant-panel">
       <h2 className="panel-title" id="plant-title">
-        Estado de la planta
+        {t.title}
       </h2>
       <p className="plant-panel__meta">
-        Semana {snapshot.week}, versión {snapshot.data_version}. {snapshot.label}.
+        {t.meta(snapshot.week, snapshot.data_version, snapshot.label)}
       </p>
       <dl className="plant-panel__cane">
         <div>
-          <dt>Caña disponible</dt>
+          <dt>{t.caneAvailable}</dt>
           <dd className="type-data">{fmt(snapshot.cane_available)} t</dd>
         </div>
         <div>
-          <dt>Calidad</dt>
+          <dt>{t.quality}</dt>
           <dd className="type-data">{fmt(snapshot.cane_quality, 1)} pol</dd>
         </div>
       </dl>
@@ -33,7 +29,7 @@ export function PlantStatePanel({ snapshot }: { snapshot: PlantSnapshot }) {
           return (
             <li className="capacity" key={capacity.area}>
               <span className="capacity__name">
-                {AREA_LABEL[capacity.area] ?? capacity.area} al {percent} %
+                {t.capacity(areaLabel(capacity.area) ?? capacity.area, percent)}
               </span>
               <span className="capacity__value type-data">
                 {fmt(capacity.effective)} {capacity.unit}
@@ -48,7 +44,7 @@ export function PlantStatePanel({ snapshot }: { snapshot: PlantSnapshot }) {
       <dl className="plant-panel__inventory">
         {Object.entries(snapshot.inventories).map(([key, value]) => (
           <div key={key}>
-            <dt>{INVENTORY_LABEL[key] ?? key}</dt>
+            <dt>{t.inventory[key] ?? key}</dt>
             <dd className="type-data">{fmt(value)}</dd>
           </div>
         ))}

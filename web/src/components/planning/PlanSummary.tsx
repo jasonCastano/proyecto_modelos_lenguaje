@@ -1,26 +1,28 @@
 /** Lo que limita el plan, las alternativas y los supuestos (spec 026, FR-013). Sin cálculos propios. */
+import { useT } from "../../i18n";
 import { fmt, millions, signed } from "../../lib/planningFormat";
 import type { PlanResponse } from "../../lib/types";
-
-export const DECISION_PHRASE = "El agente recomienda; el equipo de planta decide.";
 
 export function PlanSummary({ plan }: { plan: PlanResponse }) {
   const binding = plan.binding;
   const optimal = plan.status === "optimal";
+  const p = useT().planning;
+  const s = p.summary;
   return (
     <section aria-labelledby="summary-title" className="plan-summary">
       <h2 className="panel-title" id="summary-title">
-        {optimal ? "Por qué este plan" : "Qué falta"}
+        {optimal ? s.whyTitle : s.missingTitle}
       </h2>
       {optimal ? (
         <p className="plan-summary__margin">
-          Margen de la semana: <strong className="type-data">{millions(plan.margin)}</strong>
+          {s.weekMargin}
+          <strong className="type-data">{millions(plan.margin)}</strong>
         </p>
       ) : (
         <ul className="plan-summary__shortfalls">
           {plan.shortfalls.map((item) => (
             <li key={item.commitment_id}>
-              {item.commitment_id}: faltan{" "}
+              {s.shortfall(item.commitment_id)}
               <span className="type-data">
                 {fmt(item.missing)} {item.unit}
               </span>
@@ -30,7 +32,9 @@ export function PlanSummary({ plan }: { plan: PlanResponse }) {
       )}
       {binding ? (
         <p className="plan-summary__binding">
-          Lo que limita: <strong>{binding.constraint}</strong>. Cada unidad que se relaje vale{" "}
+          {s.bindingLead}
+          <strong>{binding.constraint}</strong>
+          {s.bindingValue}
           <span className="type-data">{fmt(binding.dual)}</span> {binding.unit}.
         </p>
       ) : null}
@@ -38,18 +42,19 @@ export function PlanSummary({ plan }: { plan: PlanResponse }) {
         <ul className="plan-summary__alternatives">
           {plan.alternatives.map((alternative) => (
             <li key={alternative.name}>
-              Alternativa «{alternative.name}»: margen{" "}
+              {s.alternative(alternative.name)}
               <span className="type-data">{millions(alternative.margin)}</span> (
               <span className="type-data">
-                {signed(alternative.delta_vs_best / 1_000_000)} millones
+                {signed(alternative.delta_vs_best / 1_000_000)} {p.millionWord}
               </span>
-              ){alternative.violations?.length ? `; incumple: ${alternative.violations.join(", ")}` : ""}.
+              )
+              {alternative.violations?.length ? s.violations(alternative.violations.join(", ")) : ""}.
             </li>
           ))}
         </ul>
       ) : null}
       <details className="plan-summary__assumptions">
-        <summary>Supuestos del modelo</summary>
+        <summary>{s.assumptions}</summary>
         <ul>
           {plan.assumptions.map((item) => (
             <li key={item}>{item}</li>
@@ -57,7 +62,7 @@ export function PlanSummary({ plan }: { plan: PlanResponse }) {
         </ul>
       </details>
       <p className="plan-summary__decision">
-        {plan.decision_phrase ?? DECISION_PHRASE}{" "}
+        {plan.decision_phrase ?? s.decisionPhrase}{" "}
         <span className="type-data">plan_id {plan.plan_id}</span>
       </p>
     </section>

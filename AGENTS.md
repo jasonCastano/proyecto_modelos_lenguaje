@@ -106,5 +106,5 @@ Regla de OpenCode: [`.opencode/rules/tgrep.md`](./.opencode/rules/tgrep.md).
 
 - Ruff, `line-length = 100`, comillas dobles.
 - Anotaciones de tipo en funciones y métodos públicos.
-- UI, comentarios y commits en español; identificadores en inglés.
+- UI en español e inglés (spec 039); comentarios y commits en español; identificadores en inglés.
 - Pruebas con `pytest` y patrón AAA.

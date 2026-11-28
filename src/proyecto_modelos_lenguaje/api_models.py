@@ -21,9 +21,14 @@ class RequestModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# Spec 039: idioma opcional de la respuesta; sin él, todo sigue en español.
+Language = Literal["es", "en"]
+
+
 class AskRequest(RequestModel):
     question: str = Field(min_length=1, max_length=500)
     mode: Mode = "real"
+    language: Language | None = None
 
     @field_validator("question")
     @classmethod
@@ -37,11 +42,13 @@ class AskRequest(RequestModel):
 class SummaryRequest(RequestModel):
     pack: Literal["8000", "32000"] = "8000"
     mode: Mode = "real"
+    language: Language | None = None
 
 
 class FaqRequest(RequestModel):
     limit: int = Field(default=12, ge=10, le=20)
     mode: Mode = "real"
+    language: Language | None = None
 
 
 class Citation(BaseModel):
@@ -274,6 +281,7 @@ class ChatRequest(RequestModel):
     variant: Literal["chain", "agent"] = "chain"
     mode: Mode = "real"
     input: InputMeta | None = None  # spec 023: el mensaje llegó por dictado
+    language: Language | None = None  # spec 039: idioma de la respuesta (la web en inglés)
     # Spec 025: perfil del turno (visitante, cliente, proveedor, colaborador, planificador).
     profile: str | None = Field(default=None, max_length=40)
 
@@ -522,6 +530,7 @@ class ResumeRequest(RequestModel):
     action_id: str = Field(min_length=1, max_length=128)
     decision: Literal["approve", "edit", "reject"]
     args: dict[str, object] | None = None
+    language: Language | None = None  # spec 039
 
 
 class ObservabilityStatus(BaseModel):
@@ -728,6 +737,7 @@ class ProposalRequest(BaseModel):
 
     scenario: dict[str, Any] = Field(default_factory=dict)
     note: str | None = Field(default=None, max_length=280)
+    language: Language | None = None  # spec 039: idioma del resumen y de la pregunta
 
 
 class PendingProposalModel(BaseModel):
@@ -744,6 +754,7 @@ class ProposalDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     decision: Literal["yes", "no"]
+    language: Language | None = None  # spec 039: idioma del mensaje
 
 
 class ProposalOutcome(BaseModel):

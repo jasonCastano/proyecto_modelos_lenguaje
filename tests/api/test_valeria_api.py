@@ -33,7 +33,7 @@ def test_welcome_contract_without_llm(client: TestClient, monkeypatch: pytest.Mo
     assert response.status_code == 200
     body = response.json()
     assert body["assistant"] == "Valer-IA Caña"
-    assert body["version"] == "1.0"
+    assert body["version"] == "1.1"  # spec 039: bienvenida con versión en inglés
     assert "Valer-IA Caña" in body["text"]
     assert {c["label"] for c in body["citations"]} == {"U1", "U2"}
 

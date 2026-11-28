@@ -5,26 +5,29 @@
  */
 import { PHOTOS, photoSrc, photoSrcSet } from "../../data/photos";
 import { PLATFORMS, productByKey } from "../../data/products";
+import { useT } from "../../i18n";
 import { PRODUCT_GLYPHS } from "../brand/ProductGlyphs";
 
 export function Businesses() {
+  const t = useT();
   return (
     <section aria-labelledby="negocios-title" className="site-section" id="negocios">
       <div className="wrap">
         <div className="sec-head">
           <h2 className="site-h2" id="negocios-title">
-            Los negocios de Manuelita que conoce
+            {t.home.businesses.title}
           </h2>
-          <p className="site-lead">Valer-IA responde sobre las cuatro plataformas públicas de Manuelita.</p>
+          <p className="site-lead">{t.home.businesses.lead}</p>
         </div>
         <ul className="businesses">
           {PLATFORMS.map((platform) => {
             const photo = PHOTOS[platform.photo];
+            const copy = t.home.businesses.platforms[platform.key] ?? platform;
             return (
               <li className="businesses__item" data-platform={platform.key} key={platform.key}>
                 <div className="photo businesses__photo">
                   <img
-                    alt={photo.alt}
+                    alt={t.home.photoAlts[photo.id] ?? photo.alt}
                     data-source="stand-in"
                     data-subject={photo.subject}
                     decoding="async"
@@ -36,16 +39,16 @@ export function Businesses() {
                     srcSet={photoSrcSet(photo.id)}
                   />
                 </div>
-                <h3>{platform.name}</h3>
-                <p>{platform.line}</p>
-                <ul aria-label={`Productos de ${platform.name}`} className="businesses__products">
+                <h3>{copy.name}</h3>
+                <p>{copy.line}</p>
+                <ul aria-label={t.home.businesses.productsOf(copy.name)} className="businesses__products">
                   {platform.products.map((key) => {
                     const product = productByKey(key);
                     const Glyph = PRODUCT_GLYPHS[key];
                     return (
                       <li key={key} style={{ "--product": product.color } as React.CSSProperties}>
                         <Glyph size={20} />
-                        {product.name}
+                        {t.home.products[key] ?? product.name}
                       </li>
                     );
                   })}

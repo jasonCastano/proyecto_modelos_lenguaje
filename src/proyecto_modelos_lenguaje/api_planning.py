@@ -13,6 +13,7 @@ Reglas:
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import secrets
@@ -51,6 +52,7 @@ from .api_models import (
     ProposalOutcome,
     ProposalRequest,
 )
+from .i18n import Language, resolve_language, text
 
 router = APIRouter(prefix="/api/v1/planning", tags=["planificación v1"])
 
@@ -59,6 +61,135 @@ PROPOSAL_TTL = timedelta(minutes=5)
 MAX_PENDING = 100
 ACCESS_TEXT = "Planificación abierta en la web. Los datos de planta son sintéticos."
 REGENERATE = "uv run python scripts/generate_planning_data.py --seed 2026 --version v1"
+
+# --------------------------------------------------------------------------- idioma (spec 039)
+# Las cifras y los cálculos no cambian con el idioma: solo los textos visibles. ``plan_card`` se
+# deja en español porque también es lo que lee el modelo y la consola web no lo muestra.
+# Cada mapa va del texto en español (agent/planning.py) al sufijo de su clave en inglés.
+CONSTRAINT_KEYS = {
+    "caña disponible y molienda": "cane_and_milling",
+    "capacidad de destilería": "distillery_capacity",
+    "bagazo disponible": "bagasse_available",
+    "vapor por bagazo": "steam_from_bagasse",
+    "capacidad de calderas": "boiler_capacity",
+    "demanda de vapor": "steam_demand",
+    "balance eléctrico": "power_balance",
+    "capacidad del turbogenerador": "turbine_capacity",
+    "compromiso de azúcar": "sugar_commitment",
+    "compromiso de etanol": "ethanol_commitment",
+    "compromiso de energía": "power_commitment",
+    "compromiso de energía exportada": "exported_power_commitment",
+    "vapor disponible": "steam_available",
+}
+UNIT_KEYS = {
+    "COP por t de caña": "cop_per_t_cane",
+    "COP por L de etanol": "cop_per_l_ethanol",
+    "COP por t de bagazo": "cop_per_t_bagasse",
+    "COP por t de vapor": "cop_per_t_steam",
+    "COP por MWh": "cop_per_mwh",
+    "COP por t de azúcar comprometida": "cop_per_t_committed_sugar",
+    "COP por L de etanol comprometido": "cop_per_l_committed_ethanol",
+    "COP por MWh comprometido": "cop_per_committed_mwh",
+    "t de caña": "t_cane",
+    "L de etanol": "l_ethanol",
+    "t de vapor": "t_steam",
+}
+ALTERNATIVE_KEYS = {
+    "máximo margen": "max_margin",
+    "priorizar energía": "power_first",
+    "mezcla actual": "current_mix",
+}
+ASSUMPTION_KEYS = {
+    "priorizar energía no cambia el plan: la exportación ya es la máxima posible": (
+        "power_first_no_change"
+    ),
+    "modelo lineal semanal; rendimientos proporcionales a la caña y a su calidad": "linear_model",
+    "precios, costos, capacidades y contratos sintéticos (no son datos de Manuelita)": (
+        "synthetic_inputs"
+    ),
+    "no incluye tiempos de transición ni mantenimientos no declarados en el estado": (
+        "no_transitions"
+    ),
+}
+
+
+def request_language(body_value: object = None, query_value: object = None) -> Language:
+    """Idioma de la petición: ``language`` del cuerpo y, si falta, ``?lang=``."""
+    if body_value is not None:
+        return resolve_language(body_value)
+    return resolve_language(query_value)
+
+
+def _mapped(value: Any, keys: dict[str, str], prefix: str, lang: str) -> Any:
+    if not isinstance(value, str) or value not in keys:
+        return value
+    return text(f"{prefix}.{keys[value]}", lang, value)
+
+
+def _localize_item(item: dict[str, Any], lang: str) -> dict[str, Any]:
+    localized = dict(item)
+    if "constraint" in localized:
+        localized["constraint"] = _mapped(
+            localized["constraint"], CONSTRAINT_KEYS, "planning.constraint", lang
+        )
+    if "unit" in localized:
+        localized["unit"] = _mapped(localized["unit"], UNIT_KEYS, "planning.unit", lang)
+    return localized
+
+
+def localize_plan(payload: dict[str, Any], lang: str) -> dict[str, Any]:
+    """Textos visibles de un plan en el idioma pedido; en español devuelve el mismo objeto."""
+    if lang != "en":
+        return payload
+    plan = copy.deepcopy(payload)
+    if isinstance(plan.get("binding"), dict):
+        plan["binding"] = _localize_item(plan["binding"], lang)
+    plan["sensitivity"] = [_localize_item(item, lang) for item in plan.get("sensitivity") or []]
+    alternatives = []
+    for alternative in plan.get("alternatives") or []:
+        alternative = dict(alternative)
+        alternative["name"] = _mapped(
+            alternative.get("name"), ALTERNATIVE_KEYS, "planning.alternative", lang
+        )
+        if alternative.get("violations"):
+            alternative["violations"] = [
+                _mapped(item, CONSTRAINT_KEYS, "planning.constraint", lang)
+                for item in alternative["violations"]
+            ]
+        alternatives.append(alternative)
+    plan["alternatives"] = alternatives
+    plan["assumptions"] = [
+        _mapped(item, ASSUMPTION_KEYS, "planning.assumption", lang)
+        for item in plan.get("assumptions") or []
+    ]
+    if "label" in plan:
+        plan["label"] = synthetic_label(lang)
+    if "decision_phrase" in plan:
+        plan["decision_phrase"] = decision_phrase(lang)
+    return plan
+
+
+def localize_snapshot(view: dict[str, Any], lang: str) -> dict[str, Any]:
+    if lang != "en":
+        return view
+    localized = copy.deepcopy(view)
+    localized["capacities"] = [_localize_item(item, lang) for item in view.get("capacities") or []]
+    if "label" in localized:
+        localized["label"] = synthetic_label(lang)
+    return localized
+
+
+def synthetic_label(lang: str) -> str:
+    return text("planning.synthetic_label", lang, SYNTHETIC_LABEL)
+
+
+def decision_phrase(lang: str) -> str:
+    return text("planning.decision_phrase", lang, DECISION_PHRASE)
+
+
+def _fmt(value: float, lang: str) -> str:
+    """Cifra renderizada: es-CO (``46.750``) en español y separador de miles en inglés."""
+    return f"{value:,.0f}" if lang == "en" else fmt(value)
 
 
 # --------------------------------------------------------------------------- identidad y acceso
@@ -120,73 +251,126 @@ def _timed() -> Iterator[Callable[[], int]]:
 # --------------------------------------------------------------------------- cálculo
 
 
-def _scenario(raw: dict[str, Any]) -> Scenario:
+def _split_language(raw: dict[str, Any], lang: str | None) -> tuple[dict[str, Any], Language]:
+    """Separa ``language`` del cuerpo del escenario (no es un control) y resuelve el idioma."""
+    if "language" not in raw:
+        return raw, request_language(None, lang)
+    scenario = {key: value for key, value in raw.items() if key != "language"}
+    return scenario, request_language(raw["language"], lang)
+
+
+def _scenario(raw: dict[str, Any], lang: str = "es") -> Scenario:
     try:
         return Scenario.model_validate(raw)
     except ValidationError as exc:
         raise ApiV1Error(
-            "invalid_scenario", scenario_error_message(exc.errors()), status_code=422
+            "invalid_scenario", scenario_error_message(exc.errors(), lang), status_code=422
         ) from exc
 
 
-def scenario_error_message(errors: list[Any]) -> str:
-    """Texto en español con el campo y el rango válido (sin detalles internos)."""
+def scenario_error_message(errors: list[Any], lang: str = "es") -> str:
+    """Texto con el campo y el rango válido (sin detalles internos)."""
     parts = []
     for error in errors[:3]:
         location = [str(p) for p in error.get("loc", ()) if p not in ("body", "scenario")]
-        field = ".".join(location) or "escenario"
+        field = ".".join(location) or text("planning.error.scenario_field", lang, "escenario")
         ctx = error.get("ctx") or {}
         if error.get("type") == "extra_forbidden":
-            parts.append(f"«{field}» no es un control del escenario")
+            parts.append(
+                text(
+                    "planning.error.not_a_control",
+                    lang,
+                    "«{field}» no es un control del escenario",
+                    field=field,
+                )
+            )
         elif "ge" in ctx or "le" in ctx:
             low, high = ctx.get("ge", "—"), ctx.get("le", "—")
-            parts.append(f"«{field}» debe estar entre {low} y {high}")
+            parts.append(
+                text(
+                    "planning.error.out_of_range",
+                    lang,
+                    "«{field}» debe estar entre {low} y {high}",
+                    field=field,
+                    low=low,
+                    high=high,
+                )
+            )
         else:
-            parts.append(f"«{field}» no es válido")
-    return "El escenario no es válido: " + "; ".join(parts) + ". Corrige el valor y recalcula."
+            parts.append(
+                text("planning.error.invalid_field", lang, "«{field}» no es válido", field=field)
+            )
+    return text(
+        "planning.error.invalid_scenario",
+        lang,
+        "El escenario no es válido: {parts}. Corrige el valor y recalcula.",
+        parts="; ".join(parts),
+    )
 
 
-def _plant():
+def _plant(lang: str = "es"):
     try:
         return load_plant()
     except PlanningError as exc:
         raise ApiV1Error(
             "plant_data_missing",
-            f"No están los datos sintéticos de planificación. Genéralos con `{REGENERATE}`.",
+            text(
+                "planning.error.plant_data_missing",
+                lang,
+                "No están los datos sintéticos de planificación. Genéralos con `{command}`.",
+                command=REGENERATE,
+            ),
             status_code=503,
             action="regenerar datos",
         ) from exc
 
 
-def _optimize(scenario: Scenario) -> PlanResult:
-    data = _plant()
+def _optimize(scenario: Scenario, lang: str = "es") -> PlanResult:
+    data = _plant(lang)
     try:
         return optimize(scenario, data)
     except PlanningError as exc:
         raise ApiV1Error(
             "planning_failed",
-            "El optimizador no pudo calcular este escenario. Ajusta los controles y recalcula.",
+            text(
+                "planning.error.planning_failed",
+                lang,
+                "El optimizador no pudo calcular este escenario. Ajusta los controles y recalcula.",
+            ),
             status_code=500,
             retryable=True,
             action="reintentar",
         ) from exc
 
 
-def _plan_payload(plan: PlanResult) -> dict[str, Any]:
-    return {**plan.to_dict(card=True), "label": SYNTHETIC_LABEL, "decision_phrase": DECISION_PHRASE}
+def _plan_payload(plan: PlanResult, lang: str = "es") -> dict[str, Any]:
+    payload = {
+        **plan.to_dict(card=True),
+        "label": SYNTHETIC_LABEL,
+        "decision_phrase": DECISION_PHRASE,
+    }
+    return localize_plan(payload, lang)
 
 
-def plan_summary(plan: PlanResult) -> str:
+def plan_summary(plan: PlanResult, lang: str = "es") -> str:
     total = plan.mix["x_s"] + plan.mix["x_e"]
     sugar = 100 * plan.mix["x_s"] / total if total else 0.0
-    text = (
-        f"Azúcar {fmt(sugar)} % y etanol {fmt(100 - sugar)} % de la caña; "
-        f"{fmt(plan.products['sugar'])} t de azúcar, {fmt(plan.products['ethanol'])} L de etanol "
-        f"y {fmt(plan.products['power'])} MWh exportados."
+    summary = text(
+        "planning.proposal.summary",
+        lang,
+        "Azúcar {sugar_pct} % y etanol {ethanol_pct} % de la caña; {sugar} t de azúcar, "
+        "{ethanol} L de etanol y {power} MWh exportados.",
+        sugar_pct=_fmt(sugar, lang),
+        ethanol_pct=_fmt(100 - sugar, lang),
+        sugar=_fmt(plan.products["sugar"], lang),
+        ethanol=_fmt(plan.products["ethanol"], lang),
+        power=_fmt(plan.products["power"], lang),
     )
     if plan.status != "optimal":
-        text += " No cumple todos los compromisos."
-    return text
+        summary += " " + text(
+            "planning.proposal.not_all_commitments", lang, "No cumple todos los compromisos."
+        )
+    return summary
 
 
 # --------------------------------------------------------------------------- propuestas
@@ -222,18 +406,27 @@ class PendingProposals:
         while len(self._items) > MAX_PENDING:
             self._items.popitem(last=False)
 
-    def take(self, confirmation_id: str) -> PendingProposal:
+    def take(self, confirmation_id: str, lang: str = "es") -> PendingProposal:
         item = self._items.pop(confirmation_id, None)
         if item is None:
             raise ApiV1Error(
                 "proposal_not_found",
-                "Esa propuesta no existe o ya se decidió. Calcula el plan de nuevo para guardarlo.",
+                text(
+                    "planning.error.proposal_not_found",
+                    lang,
+                    "Esa propuesta no existe o ya se decidió. Calcula el plan de nuevo para "
+                    "guardarlo.",
+                ),
                 status_code=404,
             )
         if self.clock() > item.expires_at:
             raise ApiV1Error(
                 "proposal_expired",
-                "La propuesta venció; vuelve a calcular el plan.",
+                text(
+                    "planning.error.proposal_expired",
+                    lang,
+                    "La propuesta venció; vuelve a calcular el plan.",
+                ),
                 status_code=410,
                 action="recalcular",
             )
@@ -247,23 +440,27 @@ PENDING = PendingProposals()
 
 
 @router.get("/access", response_model=PlanningAccess)
-def access() -> PlanningAccess:
-    return PlanningAccess(authorized=True, reason=ACCESS_TEXT)
+def access(lang: str | None = None) -> PlanningAccess:
+    return PlanningAccess(authorized=True, reason=text("planning.access.reason", lang, ACCESS_TEXT))
 
 
 @router.get("/state")
-def state(user: str = Depends(planner_user)) -> dict[str, Any]:
+def state(lang: str | None = None, user: str = Depends(planner_user)) -> dict[str, Any]:
+    language = request_language(None, lang)
     with _timed() as elapsed:
-        view = snapshot(_plant())
+        view = snapshot(_plant(language))
     _log_event("state", user, scenario=None, plan_id=None, status="ok", duration_ms=elapsed())
-    return view
+    return localize_snapshot(view, language)
 
 
 @router.post("/plan")
-def plan(raw: dict[str, Any], user: str = Depends(planner_user)) -> dict[str, Any]:
-    scenario = _scenario(raw)
+def plan(
+    raw: dict[str, Any], lang: str | None = None, user: str = Depends(planner_user)
+) -> dict[str, Any]:
+    raw, language = _split_language(raw, lang)
+    scenario = _scenario(raw, language)
     with _timed() as elapsed:
-        result = _optimize(scenario)
+        result = _optimize(scenario, language)
     _log_event(
         "plan",
         user,
@@ -272,16 +469,19 @@ def plan(raw: dict[str, Any], user: str = Depends(planner_user)) -> dict[str, An
         status=result.status,
         duration_ms=elapsed(),
     )
-    return _plan_payload(result)
+    return _plan_payload(result, language)
 
 
 @router.post("/compare")
-def compare_plans(raw: dict[str, Any], user: str = Depends(planner_user)) -> dict[str, Any]:
-    scenario = _scenario(raw)
+def compare_plans(
+    raw: dict[str, Any], lang: str | None = None, user: str = Depends(planner_user)
+) -> dict[str, Any]:
+    raw, language = _split_language(raw, lang)
+    scenario = _scenario(raw, language)
     with _timed() as elapsed:
-        base = _optimize(Scenario())
-        result = _optimize(scenario)
-        payload = compare(base, result, _plant())
+        base = _optimize(Scenario(), language)
+        result = _optimize(scenario, language)
+        payload = compare(base, result, _plant(language))
     _log_event(
         "compare",
         user,
@@ -290,16 +490,27 @@ def compare_plans(raw: dict[str, Any], user: str = Depends(planner_user)) -> dic
         status=result.status,
         duration_ms=elapsed(),
     )
-    return {**payload, "label": SYNTHETIC_LABEL, "decision_phrase": DECISION_PHRASE}
+    if language == "en":
+        payload = {
+            **payload,
+            "base": localize_plan(payload["base"], language),
+            "scenario": localize_plan(payload["scenario"], language),
+        }
+    return {
+        **payload,
+        "label": synthetic_label(language),
+        "decision_phrase": decision_phrase(language),
+    }
 
 
 @router.post("/proposals", status_code=202, response_model=PendingProposalModel)
 def create_proposal(
-    body: ProposalRequest, user: str = Depends(planner_user)
+    body: ProposalRequest, lang: str | None = None, user: str = Depends(planner_user)
 ) -> PendingProposalModel:
-    scenario = _scenario(body.scenario)
+    language = request_language(body.language, lang)
+    scenario = _scenario(body.scenario, language)
     with _timed() as elapsed:
-        result = _optimize(scenario)
+        result = _optimize(scenario, language)
     now = PENDING.clock()
     item = PendingProposal(
         confirmation_id=secrets.token_urlsafe(16),
@@ -323,18 +534,26 @@ def create_proposal(
     return PendingProposalModel(
         confirmation_id=item.confirmation_id,
         plan_id=item.plan_id,
-        summary=plan_summary(result),
+        summary=plan_summary(result, language),
         expires_at=item.expires_at.isoformat(),
-        question="¿Guardar esta propuesta para revisión del equipo de planta?",
+        question=text(
+            "planning.proposal.question",
+            language,
+            "¿Guardar esta propuesta para revisión del equipo de planta?",
+        ),
     )
 
 
 @router.post("/proposals/{confirmation_id}", response_model=ProposalOutcome)
 def decide_proposal(
-    confirmation_id: str, body: ProposalDecision, user: str = Depends(planner_user)
+    confirmation_id: str,
+    body: ProposalDecision,
+    lang: str | None = None,
+    user: str = Depends(planner_user),
 ) -> ProposalOutcome:
+    language = request_language(body.language, lang)
     with _timed() as elapsed:
-        item = PENDING.take(confirmation_id)
+        item = PENDING.take(confirmation_id, language)
         if body.decision == "yes":
             state_dir = resolve_state_dir(load_agent_config().state_env_var)
             save_proposal(
@@ -346,13 +565,22 @@ def decide_proposal(
             outcome = ProposalOutcome(
                 status="saved",
                 plan_id=item.plan_id,
-                message=f"Propuesta guardada. {DECISION_PHRASE}",
+                message=text(
+                    "planning.proposal.saved",
+                    language,
+                    "Propuesta guardada. {phrase}",
+                    phrase=decision_phrase(language),
+                ),
             )
         else:
             outcome = ProposalOutcome(
                 status="discarded",
                 plan_id=item.plan_id,
-                message="Propuesta descartada. No se guardó nada.",
+                message=text(
+                    "planning.proposal.discarded",
+                    language,
+                    "Propuesta descartada. No se guardó nada.",
+                ),
             )
     _log_event(
         "proposals/decision",

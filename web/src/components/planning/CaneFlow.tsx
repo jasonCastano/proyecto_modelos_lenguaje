@@ -8,7 +8,8 @@
  */
 import { useEffect, useState } from "react";
 
-import { fmt, PRODUCT_LABEL, PRODUCT_UNIT } from "../../lib/planningFormat";
+import { useT } from "../../i18n";
+import { fmt, PRODUCT_UNIT, productLabel } from "../../lib/planningFormat";
 import type { PlanResponse, ProductName } from "../../lib/types";
 import { Cane, Ethanol, Power, Sugar } from "../brand/ProductGlyphs";
 
@@ -21,10 +22,11 @@ const GAP = 26;
 const MARGIN = 24;
 const SPREAD = 44;
 
-const BANDS: { id: ProductName; key: "x_s" | "x_e" | "b"; source: string }[] = [
-  { id: "sugar", key: "x_s", source: "caña a la línea de azúcar" },
-  { id: "ethanol", key: "x_e", source: "caña a jugo para etanol" },
-  { id: "power", key: "b", source: "bagazo quemado para vapor y energía" },
+// El texto de cada origen («caña a la línea de azúcar»…) sale del diccionario: `t.planning.flow.sources[id]`.
+const BANDS: { id: ProductName; key: "x_s" | "x_e" | "b" }[] = [
+  { id: "sugar", key: "x_s" },
+  { id: "ethanol", key: "x_e" },
+  { id: "power", key: "b" },
 ];
 const GLYPH = { sugar: Sugar, ethanol: Ethanol, power: Power };
 
@@ -92,6 +94,8 @@ interface CaneFlowProps {
 }
 
 export function CaneFlow({ plan, compareTo, reducedMotion }: CaneFlowProps) {
+  const t = useT();
+  const f = t.planning.flow;
   const vertical = useNarrow();
   const prefersReduced = usePrefersReducedMotion();
   const animate = !(reducedMotion ?? prefersReduced);
@@ -99,9 +103,7 @@ export function CaneFlow({ plan, compareTo, reducedMotion }: CaneFlowProps) {
   if (plan.status !== "optimal") {
     return (
       <div className="cane-flow cane-flow--empty" data-testid="cane-flow">
-        <p className="cane-flow__infeasible">
-          No hay un plan que cumpla todos los compromisos. Estos son los faltantes, por prioridad.
-        </p>
+        <p className="cane-flow__infeasible">{f.infeasible}</p>
       </div>
     );
   }
@@ -114,12 +116,14 @@ export function CaneFlow({ plan, compareTo, reducedMotion }: CaneFlowProps) {
   const width = ORIGIN_X + LENGTH + 48;
   const viewBox = vertical ? `0 0 ${total} ${width}` : `0 0 ${width} ${total}`;
   const share = (tonnes: number) => (cane > 0 ? (100 * tonnes) / cane : 0);
-  const caneTitle = `Reparto de la caña, semana ${plan.week}`;
+  const caneTitle = f.title(plan.week);
   const description = BANDS.map((item, index) => {
     const band = bands[index];
-    return `${item.source}: ${fmt(band.tonnes)} t${
-      item.id === "power" ? "" : ` (${fmt(share(band.tonnes), 1)} %)`
-    }`;
+    return f.bandDesc(
+      f.sources[item.id],
+      fmt(band.tonnes),
+      item.id === "power" ? null : fmt(share(band.tonnes), 1),
+    );
   }).join("; ");
 
   const node = (x: number, y: number, h: number) =>
@@ -136,8 +140,12 @@ export function CaneFlow({ plan, compareTo, reducedMotion }: CaneFlowProps) {
       >
         <title id={`flow-title-${plan.plan_id}`}>{caneTitle}</title>
         <desc id={`flow-desc-${plan.plan_id}`}>
-          {description}. Producción: {fmt(plan.products.sugar)} t de azúcar,{" "}
-          {fmt(plan.products.ethanol)} L de etanol y {fmt(plan.products.power)} MWh exportados.
+          {description}.{" "}
+          {f.production(
+            fmt(plan.products.sugar),
+            fmt(plan.products.ethanol),
+            fmt(plan.products.power),
+          )}
         </desc>
         {base
           ? base.map((band) => (
@@ -199,34 +207,34 @@ export function CaneFlow({ plan, compareTo, reducedMotion }: CaneFlowProps) {
         <ul>
           {bands.map((band) => (
             <li className={`cane-flow__item cane-flow__item--${band.id}`} key={band.id}>
-              <span className="cane-flow__product">{PRODUCT_LABEL[band.id]}</span>
+              <span className="cane-flow__product">{productLabel(band.id)}</span>
               <span className="cane-flow__value type-data">
                 {fmt(plan.products[band.id])} {PRODUCT_UNIT[band.id]}
               </span>
               <span className="cane-flow__source">
                 {band.id === "power"
-                  ? `${fmt(band.tonnes)} t de bagazo`
-                  : `${fmt(band.tonnes)} t de caña · ${fmt(share(band.tonnes), 1)} %`}
+                  ? f.bagasse(fmt(band.tonnes))
+                  : f.caneShare(fmt(band.tonnes), fmt(share(band.tonnes), 1))}
               </span>
             </li>
           ))}
         </ul>
       </figcaption>
       <details className="cane-flow__table">
-        <summary>Ver las cifras en tabla</summary>
+        <summary>{f.tableToggle}</summary>
         <table>
-          <caption>{caneTitle}. {plan.label ?? "Datos sintéticos de demostración"}</caption>
+          <caption>{caneTitle}. {plan.label ?? t.shell.syntheticLabel}</caption>
           <thead>
             <tr>
-              <th scope="col">Destino</th>
-              <th scope="col">Toneladas</th>
-              <th scope="col">Producción</th>
+              <th scope="col">{f.colDestination}</th>
+              <th scope="col">{f.colTons}</th>
+              <th scope="col">{f.colProduction}</th>
             </tr>
           </thead>
           <tbody>
             {bands.map((band, index) => (
               <tr key={band.id}>
-                <th scope="row">{BANDS[index].source}</th>
+                <th scope="row">{f.sources[BANDS[index].id]}</th>
                 <td className="type-data">{fmt(band.tonnes)} t</td>
                 <td className="type-data">
                   {fmt(plan.products[band.id])} {PRODUCT_UNIT[band.id]}

@@ -1,3 +1,4 @@
+import { useT, type Messages } from "../i18n";
 import type { DictationControl } from "../lib/useDictation";
 
 /**
@@ -7,24 +8,16 @@ import type { DictationControl } from "../lib/useDictation";
  * `getUserMedia`); aparece deshabilitado, con su motivo, si el servidor no tiene dictado.
  */
 
-const STATE_TEXT: Partial<Record<DictationControl["state"], string>> = {
-  requesting: "Esperando el permiso del micrófono…",
-  listening: "Escuchando…",
-  processing: "Procesando…",
-  waiting_reply: "Enviando tu mensaje…",
-  speaking: "Valer-IA está hablando; háblale para interrumpirla.",
-};
-
-function statusText(dictation: DictationControl): string {
+function statusText(dictation: DictationControl, t: Messages["agent"]["mic"]): string {
   if (dictation.message) return dictation.message.text;
-  const fromState = STATE_TEXT[dictation.state];
+  const fromState = t.states[dictation.state];
   if (fromState) return fromState;
   const status = dictation.status;
-  if (status?.state === "loading") return "Preparando el micrófono…";
+  if (status?.state === "loading") return t.preparing;
   if (status && !status.available) {
-    return status.detail ?? "El dictado no está disponible en este momento.";
+    return status.detail ?? t.unavailableNow;
   }
-  if (dictation.handsfree) return "Manos libres activo: habla cuando quieras.";
+  if (dictation.handsfree) return t.handsfreeActive;
   return "";
 }
 
@@ -35,13 +28,14 @@ export function MicButton({
   dictation: DictationControl;
   disabled?: boolean;
 }) {
+  const t = useT().agent.mic;
   if (!dictation.supported) return null;
   const { state, status, handsfree, level } = dictation;
   const unavailable = status !== null && !status.available;
   const recording = state === "listening" || (state === "speaking" && !handsfree);
-  const label = recording ? "Terminar de hablar" : "Hablar con Valer-IA";
-  const text = statusText(dictation);
-  const reason = unavailable ? (status?.detail ?? "El dictado no está disponible.") : undefined;
+  const label = recording ? t.stopTalking : t.talk;
+  const text = statusText(dictation, t);
+  const reason = unavailable ? (status?.detail ?? t.unavailable) : undefined;
 
   return (
     <div className="mic" data-state={state} data-testid="mic">
@@ -63,7 +57,7 @@ export function MicButton({
         </button>
         {state === "listening" ? (
           <div
-            aria-label="Nivel de voz"
+            aria-label={t.level}
             aria-valuemax={100}
             aria-valuemin={0}
             aria-valuenow={level}
@@ -81,7 +75,7 @@ export function MicButton({
             onClick={() => dictation.cancel()}
             type="button"
           >
-            Cancelar
+            {t.cancel}
           </button>
         ) : null}
         <button
@@ -93,7 +87,7 @@ export function MicButton({
           role="switch"
           type="button"
         >
-          Manos libres
+          {t.handsfree}
         </button>
       </div>
       <p

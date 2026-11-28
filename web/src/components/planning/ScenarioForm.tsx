@@ -5,7 +5,8 @@
  */
 import { useState, type FormEvent } from "react";
 
-import { fmt, SCENARIO_LABEL } from "../../lib/planningFormat";
+import { messagesFor, useT } from "../../i18n";
+import { fmt, scenarioLabel } from "../../lib/planningFormat";
 import type { PlantSnapshot, Scenario, ScenarioField } from "../../lib/types";
 
 interface Control {
@@ -13,24 +14,25 @@ interface Control {
   unit: "%" | "pol" | "t";
   step: number;
   slider: boolean;
-  hint: string;
 }
 
+// La pista de cada control sale del diccionario: `t.planning.scenario.hints[field]`.
 const CONTROLS: Control[] = [
-  { field: "cane_delta_pct", unit: "%", step: 1, slider: true, hint: "−15 significa 15 % menos caña" },
-  { field: "cane_quality", unit: "pol", step: 0.1, slider: true, hint: "Sacarosa aparente de la caña" },
-  { field: "price_sugar_pct", unit: "%", step: 1, slider: true, hint: "Cambio sobre el precio de referencia" },
-  { field: "price_ethanol_pct", unit: "%", step: 1, slider: true, hint: "Cambio sobre el precio de referencia" },
-  { field: "price_power_pct", unit: "%", step: 1, slider: true, hint: "Cambio sobre el precio de referencia" },
-  { field: "steam_limit", unit: "t", step: 100, slider: false, hint: "Solo puede bajar la capacidad de las calderas" },
+  { field: "cane_delta_pct", unit: "%", step: 1, slider: true },
+  { field: "cane_quality", unit: "pol", step: 0.1, slider: true },
+  { field: "price_sugar_pct", unit: "%", step: 1, slider: true },
+  { field: "price_ethanol_pct", unit: "%", step: 1, slider: true },
+  { field: "price_power_pct", unit: "%", step: 1, slider: true },
+  { field: "steam_limit", unit: "t", step: 100, slider: false },
 ];
 
 function rangeText(min: number, max: number | undefined, unit: Control["unit"]): string {
   const show = (value: number) => (value < 0 ? `−${fmt(Math.abs(value), 1)}` : fmt(value, 1));
-  const suffix = unit === "%" ? " %" : unit === "pol" ? " pol" : " t";
+  const t = messagesFor().planning.scenario;
+  const suffix = unit === "%" ? t.percentSuffix : unit === "pol" ? " pol" : " t";
   return max === undefined
-    ? `Usa un valor de ${show(min)}${suffix} o más`
-    : `Usa un valor entre ${show(min)}${suffix} y ${show(max)}${suffix}`;
+    ? t.rangeAtLeast(`${show(min)}${suffix}`)
+    : t.rangeBetween(`${show(min)}${suffix}`, `${show(max)}${suffix}`);
 }
 
 interface ScenarioFormProps {
@@ -41,6 +43,7 @@ interface ScenarioFormProps {
 }
 
 export function ScenarioForm({ snapshot, busy, onCalculate, onCompare }: ScenarioFormProps) {
+  const t = useT().planning.scenario;
   const [values, setValues] = useState<Partial<Record<ScenarioField, string>>>({});
   const [prioritize, setPrioritize] = useState<"margin" | "power">("margin");
   const [prioritizeTouched, setPrioritizeTouched] = useState(false);
@@ -85,7 +88,7 @@ export function ScenarioForm({ snapshot, busy, onCalculate, onCompare }: Scenari
   return (
     <form aria-labelledby="scenario-title" className="scenario-form" noValidate onSubmit={submit}>
       <h2 className="panel-title" id="scenario-title">
-        Escenario de la semana
+        {t.title}
       </h2>
       {CONTROLS.map((control) => {
         const range = snapshot.ranges[control.field];
@@ -95,8 +98,8 @@ export function ScenarioForm({ snapshot, busy, onCalculate, onCompare }: Scenari
         return (
           <div className="scenario-field" data-invalid={error ? true : undefined} key={control.field}>
             <label htmlFor={id}>
-              {SCENARIO_LABEL[control.field]}
-              <span className="scenario-field__hint">{control.hint}</span>
+              {scenarioLabel(control.field)}
+              <span className="scenario-field__hint">{t.hints[control.field]}</span>
             </label>
             <div className="scenario-field__inputs">
               {control.slider && range?.max !== undefined ? (
@@ -125,7 +128,7 @@ export function ScenarioForm({ snapshot, busy, onCalculate, onCompare }: Scenari
                 onChange={(event) =>
                   setValues((previous) => ({ ...previous, [control.field]: event.target.value }))
                 }
-                placeholder={control.field === "steam_limit" ? "sin límite" : undefined}
+                placeholder={control.field === "steam_limit" ? t.noLimit : undefined}
                 step={control.step}
                 type="number"
                 value={current}
@@ -143,11 +146,11 @@ export function ScenarioForm({ snapshot, busy, onCalculate, onCompare }: Scenari
         );
       })}
       <fieldset className="scenario-priority">
-        <legend>Prioridad</legend>
+        <legend>{t.priority}</legend>
         {(
           [
-            ["margin", "Mejor margen"],
-            ["power", "Más energía para la red"],
+            ["margin", t.priorityMargin],
+            ["power", t.priorityPower],
           ] as const
         ).map(([key, label]) => (
           <label key={key}>
@@ -167,7 +170,7 @@ export function ScenarioForm({ snapshot, busy, onCalculate, onCompare }: Scenari
       </fieldset>
       <div className="scenario-actions">
         <button className="action action--primary" disabled={busy || invalid} type="submit">
-          Calcular plan
+          {t.calculate}
         </button>
         <button
           className="action action--quiet"
@@ -175,7 +178,7 @@ export function ScenarioForm({ snapshot, busy, onCalculate, onCompare }: Scenari
           onClick={() => onCompare(scenario())}
           type="button"
         >
-          Comparar con el plan base
+          {t.compare}
         </button>
       </div>
     </form>

@@ -1,19 +1,7 @@
 import { useState } from "react";
 
-import type { RetrievalMode, RetrievalTrace } from "../lib/types";
-
-const MODE_LABEL: Record<RetrievalMode, string> = {
-  hybrid: "Híbrida",
-  semantic: "Semántica",
-  lexical: "Léxica",
-  none: "Sin evidencia",
-};
-
-const ORIGIN_LABEL: Record<string, string> = {
-  semantic: "semántica",
-  lexical: "léxica",
-  both: "ambas",
-};
+import { useT } from "../i18n";
+import type { RetrievalTrace } from "../lib/types";
 
 interface RetrievedFragmentsProps {
   trace: RetrievalTrace | null | undefined;
@@ -21,6 +9,7 @@ interface RetrievedFragmentsProps {
 }
 
 export function RetrievedFragments({ trace, showMeta = true }: RetrievedFragmentsProps) {
+  const e = useT().evidence;
   const [open, setOpen] = useState(false);
 
   if (!trace) {
@@ -34,22 +23,22 @@ export function RetrievedFragments({ trace, showMeta = true }: RetrievedFragment
     <section
       className="fragments"
       data-testid="retrieved-fragments"
-      aria-label="Fragmentos recuperados"
+      aria-label={e.fragmentsLabel}
     >
       <div className="fragments-head">
         <span className="fragments-badge" data-testid="retrieval-mode">
-          Recuperación: {MODE_LABEL[trace.mode]}
+          {e.retrievalMode(e.modes[trace.mode])}
         </span>
         {showMeta ? (
           <span className="fragments-meta">
-            {trace.candidates} candidatos · umbral {trace.threshold.toFixed(2)} ·{" "}
+            {e.fragmentsMeta(trace.candidates, trace.threshold.toFixed(2))}{" "}
             {trace.elapsed_ms.toFixed(0)} ms
           </span>
         ) : null}
       </div>
 
       {used.length === 0 ? (
-        <p className="fragments-empty">Sin evidencia recuperada.</p>
+        <p className="fragments-empty">{e.fragmentsEmpty}</p>
       ) : (
         <ol className="fragments-list">
           {used.map((fragment) => (
@@ -63,7 +52,7 @@ export function RetrievedFragments({ trace, showMeta = true }: RetrievedFragment
                 <span>{fragment.title || fragment.unit_id}</span>
               )}
               <span className="fragment-origin">
-                {ORIGIN_LABEL[fragment.origin] ?? fragment.origin}
+                {e.origins[fragment.origin] ?? fragment.origin}
               </span>
             </li>
           ))}
@@ -78,7 +67,7 @@ export function RetrievedFragments({ trace, showMeta = true }: RetrievedFragment
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
           >
-            {open ? "Ocultar" : "Ver"} descartados ({omitted.length})
+            {open ? e.hideOmitted(omitted.length) : e.showOmitted(omitted.length)}
           </button>
           {open ? (
             <ul className="fragments-omitted" data-testid="omitted-fragments">

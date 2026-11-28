@@ -5,6 +5,8 @@
  */
 import { useSyncExternalStore } from "react";
 
+import { messagesFor } from "../i18n";
+
 export const AUDIENCE_KEY = "manuelita.platform.audience";
 
 export interface Outbox {
@@ -78,6 +80,7 @@ export const AUDIENCES: { key: string; label: string }[] = [
   { key: "planificador", label: "Planificador industrial" },
 ];
 
+/** Nombre visible del perfil en el idioma activo (spec 039); `AUDIENCES` conserva el español. */
 export function audienceLabel(key: string): string {
-  return AUDIENCES.find((item) => item.key === key)?.label ?? key;
+  return messagesFor().shell.audiences[key] ?? AUDIENCES.find((item) => item.key === key)?.label ?? key;
 }

@@ -4,8 +4,11 @@
  * - `encodeWav16k`: bloques Float32 del micrófono → WAV PCM16 mono a 16 kHz (research R5).
  * - `EndpointDetector`: nivel de voz y fin de habla por energía (research R6).
  * - `echoSimilarity` / `isEcho`: guarda de eco del modo manos libres (research R10).
- * - `DictationError` y `ERROR_MESSAGES`: errores tipados con su mensaje en español (contracts/ui.md §3).
+ * - `DictationError` y `ERROR_MESSAGES`: errores tipados con su mensaje en español (contracts/ui.md §3). (spec 039: en el idioma activo)
  */
+
+import { messagesFor } from "../i18n";
+import { agent } from "../i18n/messages/agent";
 
 export const TARGET_RATE = 16_000;
 
@@ -181,25 +184,14 @@ export type DictationErrorCode =
   | "network"
   | "server";
 
-export const ERROR_MESSAGES: Record<DictationErrorCode, string> = {
-  permission:
-    "Necesito permiso para usar el micrófono. Puedes habilitarlo en el candado de la barra de direcciones, o escribir tu mensaje.",
-  no_device: "No encontré un micrófono conectado. Puedes escribir tu mensaje.",
-  insecure: "El micrófono solo funciona en una conexión segura. Puedes escribir tu mensaje.",
-  unsupported: "Este navegador no permite usar el micrófono. Puedes escribir tu mensaje.",
-  unavailable: "El dictado no está disponible en este momento. Puedes escribir tu mensaje.",
-  busy: "El dictado está ocupado; intenta de nuevo en unos segundos.",
-  too_long: "Llegaste al límite de 60 segundos; reconocí lo que alcanzaste a decir.",
-  empty: "No te entendí, ¿puedes repetirlo?",
-  network: "No pude convertir tu voz en texto. Intenta de nuevo o escribe tu mensaje.",
-  server: "No pude convertir tu voz en texto. Intenta de nuevo o escribe tu mensaje.",
-};
+/** Mensajes en español; el error usa los del idioma activo (spec 039, i18n/messages/agent.ts). */
+export const ERROR_MESSAGES: Record<DictationErrorCode, string> = agent.es.dictationErrors;
 
 export class DictationError extends Error {
   readonly code: DictationErrorCode;
 
   constructor(code: DictationErrorCode) {
-    super(ERROR_MESSAGES[code]);
+    super((messagesFor().agent.dictationErrors as Record<DictationErrorCode, string>)[code]);
     this.name = "DictationError";
     this.code = code;
   }

@@ -24,7 +24,14 @@ Rasterizer = Callable[[str, Path], None]
 
 
 def svg_paths(root: Path) -> list[Path]:
-    return sorted((root / GRAPHICS_DIR).glob("*.svg"))
+    """Los SVG de ``graficos/`` y de sus carpetas por idioma (``graficos/en/``, spec 039)."""
+    base = root / GRAPHICS_DIR
+    return sorted(p for p in base.rglob("*.svg") if PNG_DIR not in p.relative_to(base).parts)
+
+
+def graphic_name(root: Path, svg: Path) -> str:
+    """``perfil-cliente`` o ``en/perfil-cliente``: el nombre que usa el guion."""
+    return svg.relative_to(root / GRAPHICS_DIR).with_suffix("").as_posix()
 
 
 def png_path(root: Path, name: str) -> Path:
@@ -72,16 +79,18 @@ def render_svgs(root: Path, *, rasterizer: Rasterizer | None = None) -> dict[str
     pending = []
     for svg in svg_paths(root):
         text = svg.read_text(encoding="utf-8")
-        target = png_path(root, svg.stem)
-        if manifest.get(svg.stem) == _digest(text) and target.is_file():
+        name = graphic_name(root, svg)
+        target = png_path(root, name)
+        if manifest.get(name) == _digest(text) and target.is_file():
             continue
-        pending.append((svg.stem, text, target))
+        pending.append((name, text, target))
     close: Callable[[], None] | None = None
     if pending and rasterizer is None:
         rasterizer, close = playwright_rasterizer()
     try:
         for name, text, target in pending:
             assert rasterizer is not None
+            target.parent.mkdir(parents=True, exist_ok=True)
             rasterizer(text, target)
             manifest[name] = _digest(text)
     finally:
@@ -91,7 +100,9 @@ def render_svgs(root: Path, *, rasterizer: Rasterizer | None = None) -> dict[str
     rendered = [name for name, _, _ in pending]
     return {
         "rendered": rendered,
-        "up_to_date": [p.stem for p in svg_paths(root) if p.stem not in rendered],
+        "up_to_date": [
+            graphic_name(root, p) for p in svg_paths(root) if graphic_name(root, p) not in rendered
+        ],
     }
 
 

@@ -1,0 +1,735 @@
+{
+  "script_version": "1.0.0",
+  "pause_s": 0.5,
+  "seconds": 55.88,
+  "blocks": {
+    "gancho": {
+      "narration_s": 8.8,
+      "scene_s": 9.3,
+      "start_s": 0.0,
+      "narration_hash": "787d85e45913d480",
+      "words": [
+        {
+          "w": "Manueda",
+          "start": 0.0,
+          "end": 0.58
+        },
+        {
+          "w": "began",
+          "start": 0.58,
+          "end": 0.92
+        },
+        {
+          "w": "in",
+          "start": 0.92,
+          "end": 1.12
+        },
+        {
+          "w": "1864",
+          "start": 1.12,
+          "end": 2.7
+        },
+        {
+          "w": "as",
+          "start": 2.7,
+          "end": 3.02
+        },
+        {
+          "w": "a",
+          "start": 3.02,
+          "end": 3.12
+        },
+        {
+          "w": "mill",
+          "start": 3.12,
+          "end": 3.3
+        },
+        {
+          "w": "to",
+          "start": 3.3,
+          "end": 3.52
+        },
+        {
+          "w": "produce",
+          "start": 3.52,
+          "end": 3.74
+        },
+        {
+          "w": "sugar.",
+          "start": 3.74,
+          "end": 4.14
+        },
+        {
+          "w": "Valorier",
+          "start": 4.86,
+          "end": 5.34
+        },
+        {
+          "w": "helps",
+          "start": 5.34,
+          "end": 5.74
+        },
+        {
+          "w": "you",
+          "start": 5.74,
+          "end": 5.9
+        },
+        {
+          "w": "get",
+          "start": 5.9,
+          "end": 6.0
+        },
+        {
+          "w": "to",
+          "start": 6.0,
+          "end": 6.16
+        },
+        {
+          "w": "know",
+          "start": 6.16,
+          "end": 6.3
+        },
+        {
+          "w": "it",
+          "start": 6.3,
+          "end": 6.42
+        },
+        {
+          "w": "through",
+          "start": 6.42,
+          "end": 6.58
+        },
+        {
+          "w": "an",
+          "start": 6.58,
+          "end": 6.72
+        },
+        {
+          "w": "agent",
+          "start": 6.72,
+          "end": 6.98
+        },
+        {
+          "w": "that",
+          "start": 6.98,
+          "end": 7.24
+        },
+        {
+          "w": "cites",
+          "start": 7.24,
+          "end": 7.5
+        },
+        {
+          "w": "its",
+          "start": 7.5,
+          "end": 7.64
+        },
+        {
+          "w": "sources.",
+          "start": 7.64,
+          "end": 8.02
+        }
+      ],
+      "cues": {
+        "gancho.trapiche": 3.12,
+        "gancho.valeria": 5.34
+      }
+    },
+    "problema": {
+      "narration_s": 9.44,
+      "scene_s": 9.94,
+      "start_s": 9.3,
+      "narration_hash": "b7fe1dc4a8d3966a",
+      "words": [
+        {
+          "w": "Its",
+          "start": 0.0,
+          "end": 0.28
+        },
+        {
+          "w": "public",
+          "start": 0.28,
+          "end": 0.56
+        },
+        {
+          "w": "information",
+          "start": 0.56,
+          "end": 1.18
+        },
+        {
+          "w": "is",
+          "start": 1.18,
+          "end": 1.46
+        },
+        {
+          "w": "spread",
+          "start": 1.46,
+          "end": 1.72
+        },
+        {
+          "w": "across",
+          "start": 1.72,
+          "end": 2.0
+        },
+        {
+          "w": "reports,",
+          "start": 2.0,
+          "end": 2.46
+        },
+        {
+          "w": "news,",
+          "start": 3.04,
+          "end": 3.28
+        },
+        {
+          "w": "and",
+          "start": 3.8,
+          "end": 3.88
+        },
+        {
+          "w": "the",
+          "start": 3.88,
+          "end": 3.98
+        },
+        {
+          "w": "pages",
+          "start": 3.98,
+          "end": 4.28
+        },
+        {
+          "w": "of",
+          "start": 4.28,
+          "end": 4.46
+        },
+        {
+          "w": "four",
+          "start": 4.46,
+          "end": 4.7
+        },
+        {
+          "w": "platforms,",
+          "start": 4.7,
+          "end": 5.46
+        },
+        {
+          "w": "sugarcane,",
+          "start": 5.68,
+          "end": 6.4
+        },
+        {
+          "w": "palm,",
+          "start": 6.8,
+          "end": 6.96
+        },
+        {
+          "w": "aquaculture,",
+          "start": 7.26,
+          "end": 7.84
+        },
+        {
+          "w": "and",
+          "start": 8.1,
+          "end": 8.44
+        },
+        {
+          "w": "fruit.",
+          "start": 8.44,
+          "end": 8.7
+        }
+      ],
+      "cues": {
+        "problema.informes": 2.0,
+        "problema.noticias": 3.04,
+        "problema.cana": 5.68,
+        "problema.palma": 6.8,
+        "problema.acuicultura": 7.26,
+        "problema.frutas": 8.44
+      }
+    },
+    "solucion": {
+      "narration_s": 13.36,
+      "scene_s": 13.86,
+      "start_s": 19.24,
+      "narration_hash": "0cfbafe846d6ea58",
+      "words": [
+        {
+          "w": "Balleraya",
+          "start": 0.0,
+          "end": 0.58
+        },
+        {
+          "w": "brings",
+          "start": 0.58,
+          "end": 0.86
+        },
+        {
+          "w": "it",
+          "start": 0.86,
+          "end": 1.02
+        },
+        {
+          "w": "all",
+          "start": 1.02,
+          "end": 1.16
+        },
+        {
+          "w": "together",
+          "start": 1.16,
+          "end": 1.48
+        },
+        {
+          "w": "in",
+          "start": 1.48,
+          "end": 1.72
+        },
+        {
+          "w": "one",
+          "start": 1.72,
+          "end": 1.9
+        },
+        {
+          "w": "agent",
+          "start": 1.9,
+          "end": 2.22
+        },
+        {
+          "w": "for",
+          "start": 2.22,
+          "end": 2.42
+        },
+        {
+          "w": "visitors,",
+          "start": 2.42,
+          "end": 2.78
+        },
+        {
+          "w": "customers,",
+          "start": 3.22,
+          "end": 3.54
+        },
+        {
+          "w": "suppliers,",
+          "start": 3.98,
+          "end": 4.34
+        },
+        {
+          "w": "employees,",
+          "start": 4.7,
+          "end": 5.06
+        },
+        {
+          "w": "and",
+          "start": 5.48,
+          "end": 5.8
+        },
+        {
+          "w": "the",
+          "start": 5.8,
+          "end": 5.9
+        },
+        {
+          "w": "plant",
+          "start": 5.9,
+          "end": 6.1
+        },
+        {
+          "w": "team,",
+          "start": 6.1,
+          "end": 6.58
+        },
+        {
+          "w": "so",
+          "start": 6.92,
+          "end": 7.04
+        },
+        {
+          "w": "partner",
+          "start": 7.04,
+          "end": 7.34
+        },
+        {
+          "w": "save",
+          "start": 7.34,
+          "end": 7.6
+        },
+        {
+          "w": "time,",
+          "start": 7.6,
+          "end": 8.12
+        },
+        {
+          "w": "decide",
+          "start": 8.44,
+          "end": 8.68
+        },
+        {
+          "w": "with",
+          "start": 8.68,
+          "end": 8.86
+        },
+        {
+          "w": "more",
+          "start": 8.86,
+          "end": 9.04
+        },
+        {
+          "w": "confidence,",
+          "start": 9.04,
+          "end": 9.52
+        },
+        {
+          "w": "and",
+          "start": 9.98,
+          "end": 10.18
+        },
+        {
+          "w": "stop",
+          "start": 10.18,
+          "end": 10.38
+        },
+        {
+          "w": "relying",
+          "start": 10.38,
+          "end": 10.64
+        },
+        {
+          "w": "on",
+          "start": 10.64,
+          "end": 10.9
+        },
+        {
+          "w": "outdated",
+          "start": 10.9,
+          "end": 11.3
+        },
+        {
+          "w": "or",
+          "start": 11.3,
+          "end": 11.58
+        },
+        {
+          "w": "unsupported",
+          "start": 11.58,
+          "end": 12.04
+        },
+        {
+          "w": "information.",
+          "start": 12.04,
+          "end": 12.6
+        }
+      ],
+      "cues": {
+        "solucion.visitantes": 2.42,
+        "solucion.clientes": 3.22,
+        "solucion.proveedores": 3.98,
+        "solucion.colaboradores": 4.7,
+        "solucion.planta": 5.9,
+        "solucion.aliados": 7.04
+      }
+    },
+    "diferencia": {
+      "narration_s": 6.0,
+      "scene_s": 6.5,
+      "start_s": 33.1,
+      "narration_hash": "977657bd95de761c",
+      "words": [
+        {
+          "w": "It",
+          "start": 0.0,
+          "end": 0.26
+        },
+        {
+          "w": "cites",
+          "start": 0.26,
+          "end": 0.56
+        },
+        {
+          "w": "every",
+          "start": 0.56,
+          "end": 0.84
+        },
+        {
+          "w": "source,",
+          "start": 0.84,
+          "end": 1.18
+        },
+        {
+          "w": "calculates",
+          "start": 1.64,
+          "end": 2.12
+        },
+        {
+          "w": "figures",
+          "start": 2.12,
+          "end": 2.4
+        },
+        {
+          "w": "in",
+          "start": 2.4,
+          "end": 2.6
+        },
+        {
+          "w": "code,",
+          "start": 2.6,
+          "end": 2.88
+        },
+        {
+          "w": "and",
+          "start": 3.4,
+          "end": 3.48
+        },
+        {
+          "w": "asks",
+          "start": 3.48,
+          "end": 3.76
+        },
+        {
+          "w": "for",
+          "start": 3.76,
+          "end": 3.96
+        },
+        {
+          "w": "a",
+          "start": 3.96,
+          "end": 4.06
+        },
+        {
+          "w": "yes",
+          "start": 4.06,
+          "end": 4.2
+        },
+        {
+          "w": "before",
+          "start": 4.2,
+          "end": 4.5
+        },
+        {
+          "w": "saving",
+          "start": 4.5,
+          "end": 4.82
+        },
+        {
+          "w": "anything.",
+          "start": 4.82,
+          "end": 5.24
+        }
+      ],
+      "cues": {
+        "diferencia.cita": 0.84,
+        "diferencia.calculo": 2.12,
+        "diferencia.confirmar": 4.06
+      }
+    },
+    "uso": {
+      "narration_s": 8.08,
+      "scene_s": 8.58,
+      "start_s": 39.6,
+      "narration_hash": "880130788298eeb6",
+      "words": [
+        {
+          "w": "Choose",
+          "start": 0.0,
+          "end": 0.36
+        },
+        {
+          "w": "your",
+          "start": 0.36,
+          "end": 0.54
+        },
+        {
+          "w": "profile,",
+          "start": 0.54,
+          "end": 1.04
+        },
+        {
+          "w": "ask",
+          "start": 1.5,
+          "end": 1.76
+        },
+        {
+          "w": "your",
+          "start": 1.76,
+          "end": 1.9
+        },
+        {
+          "w": "question,",
+          "start": 1.9,
+          "end": 2.34
+        },
+        {
+          "w": "and",
+          "start": 2.62,
+          "end": 2.88
+        },
+        {
+          "w": "check",
+          "start": 2.88,
+          "end": 3.02
+        },
+        {
+          "w": "the",
+          "start": 3.02,
+          "end": 3.22
+        },
+        {
+          "w": "sources.",
+          "start": 3.22,
+          "end": 3.7
+        },
+        {
+          "w": "If",
+          "start": 4.1,
+          "end": 4.34
+        },
+        {
+          "w": "you",
+          "start": 4.34,
+          "end": 4.42
+        },
+        {
+          "w": "plan",
+          "start": 4.42,
+          "end": 4.64
+        },
+        {
+          "w": "production,",
+          "start": 4.64,
+          "end": 5.1
+        },
+        {
+          "w": "open",
+          "start": 5.6,
+          "end": 5.8
+        },
+        {
+          "w": "the",
+          "start": 5.8,
+          "end": 5.98
+        },
+        {
+          "w": "console",
+          "start": 5.98,
+          "end": 6.34
+        },
+        {
+          "w": "with",
+          "start": 6.34,
+          "end": 6.54
+        },
+        {
+          "w": "synthetic",
+          "start": 6.54,
+          "end": 6.88
+        },
+        {
+          "w": "data.",
+          "start": 6.88,
+          "end": 7.36
+        }
+      ],
+      "cues": {
+        "uso.visitante": 0.54,
+        "uso.cliente": 0.89,
+        "uso.proveedor": 1.24,
+        "uso.colaborador": 1.59,
+        "uso.planificador": 1.94
+      }
+    },
+    "accion": {
+      "narration_s": 7.2,
+      "scene_s": 7.7,
+      "start_s": 48.18,
+      "narration_hash": "e02010a3962a0930",
+      "words": [
+        {
+          "w": "To",
+          "start": 0.0,
+          "end": 0.28
+        },
+        {
+          "w": "know",
+          "start": 0.28,
+          "end": 0.44
+        },
+        {
+          "w": "Manueda,",
+          "start": 0.44,
+          "end": 0.98
+        },
+        {
+          "w": "just",
+          "start": 1.38,
+          "end": 1.48
+        },
+        {
+          "w": "ask.",
+          "start": 1.48,
+          "end": 1.96
+        },
+        {
+          "w": "Go",
+          "start": 2.34,
+          "end": 2.62
+        },
+        {
+          "w": "to",
+          "start": 2.62,
+          "end": 2.72
+        },
+        {
+          "w": "ValorIA,",
+          "start": 2.72,
+          "end": 3.32
+        },
+        {
+          "w": "choose",
+          "start": 3.86,
+          "end": 4.06
+        },
+        {
+          "w": "your",
+          "start": 4.06,
+          "end": 4.24
+        },
+        {
+          "w": "profile,",
+          "start": 4.24,
+          "end": 4.68
+        },
+        {
+          "w": "and",
+          "start": 5.16,
+          "end": 5.24
+        },
+        {
+          "w": "ask",
+          "start": 5.24,
+          "end": 5.5
+        },
+        {
+          "w": "your",
+          "start": 5.5,
+          "end": 5.66
+        },
+        {
+          "w": "first",
+          "start": 5.66,
+          "end": 5.84
+        },
+        {
+          "w": "question",
+          "start": 5.84,
+          "end": 6.2
+        },
+        {
+          "w": "today.",
+          "start": 6.2,
+          "end": 6.48
+        }
+      ],
+      "cues": {
+        "accion.despedida": 2.34
+      }
+    }
+  }
+}

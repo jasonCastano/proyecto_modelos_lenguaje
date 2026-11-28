@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 
+import { useLanguage, useT } from "../i18n";
+import { agent } from "../i18n/messages/agent";
 import { getWelcome } from "../lib/api";
 import { markWelcomed, welcomed } from "../lib/session";
 import type { Citation, WelcomeResponse } from "../lib/types";
 import type { VoiceControl } from "../lib/useVoice";
 import { SourceList } from "./SourceList";
 
-export const FALLBACK_WELCOME = "¡Hola! Soy Valer-IA Caña, la asistente virtual de Manuelita. ¿En qué te ayudo?";
+/** Bienvenida de respaldo en español; en pantalla se usa la del idioma activo. */
+export const FALLBACK_WELCOME = agent.es.welcome.fallback;
 
 /**
  * Bienvenida de Valer-IA Caña (spec 018, US1): se muestra sin interacción y se dice en voz alta una
@@ -14,6 +17,8 @@ export const FALLBACK_WELCOME = "¡Hola! Soy Valer-IA Caña, la asistente virtua
  * salvo que ya haya enviado un mensaje.
  */
 export function WelcomeMessage({ voice, conversationStarted }: { voice: VoiceControl; conversationStarted: boolean }) {
+  const t = useT();
+  const { language } = useLanguage();
   const [welcome, setWelcome] = useState<WelcomeResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const started = useRef(conversationStarted);
@@ -31,9 +36,10 @@ export function WelcomeMessage({ voice, conversationStarted }: { voice: VoiceCon
     return () => {
       active = false;
     };
-  }, []);
+    // Spec 039: al cambiar de idioma se pide la bienvenida en el idioma nuevo.
+  }, [language]);
 
-  const text = welcome?.text ?? (failed ? FALLBACK_WELCOME : null);
+  const text = welcome?.text ?? (failed ? t.agent.welcome.fallback : null);
 
   // Voz: una sola vez por visita. Si el navegador bloquea el audio, la lectura queda en cola y
   // arranca con el primer gesto del visitante (el contexto de audio se reanuda dentro del gesto).

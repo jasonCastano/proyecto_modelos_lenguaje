@@ -147,3 +147,24 @@ describe("Pestaña WhatsApp: canal no disponible (US3)", () => {
     expect(await screen.findByTestId("wa-open")).toBeInTheDocument();
   });
 });
+
+describe("Pestaña WhatsApp en inglés (spec 039)", () => {
+  it("todos los textos cambian a inglés y el botón conserva su destino", async () => {
+    const { setLanguage } = await import("../i18n");
+    const { act } = await import("@testing-library/react");
+    act(() => setLanguage("en"));
+    api.fetchWhatsAppLink.mockResolvedValue(AVAILABLE);
+    render(<WhatsApp />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Chat with Valer-IA on WhatsApp" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Academic AI project. Not an official Manuelita channel.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Choose how to connect" })).toBeInTheDocument();
+    const button = await screen.findByTestId("wa-open");
+    expect(button).toHaveAccessibleName(/Open WhatsApp Web/);
+    expect(button).toHaveTextContent("(opens in a new tab)");
+    expect(button).toHaveAttribute("href", AVAILABLE.web_url);
+    expect(screen.getByTestId("wa-qr")).toHaveAttribute("aria-label", "QR code to open the chat on your phone");
+    expect(screen.getByTestId("wa-mode")).toHaveTextContent("Open: any number can write in");
+  });
+});

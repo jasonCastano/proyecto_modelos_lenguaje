@@ -45,8 +45,18 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+/** Spec 039: si la URL trae ?lang=, los enlaces internos lo conservan (el idioma se puede compartir). */
+export function withLanguage(route: Route): string {
+  try {
+    const lang = new URLSearchParams(window.location.search).get("lang");
+    return lang === "es" || lang === "en" ? `${route}?lang=${lang}` : route;
+  } catch {
+    return route;
+  }
+}
+
 export function navigate(route: Route): void {
-  if (window.location.pathname !== route) window.history.pushState(null, "", route);
+  if (window.location.pathname !== route) window.history.pushState(null, "", withLanguage(route));
   notify();
   try {
     window.scrollTo({ top: 0 });
@@ -78,5 +88,5 @@ export function Link({ to, onClick, ...rest }: LinkProps) {
     event.preventDefault();
     navigate(to);
   }
-  return createElement("a", { ...rest, href: to, onClick: handle });
+  return createElement("a", { ...rest, href: withLanguage(to), onClick: handle });
 }

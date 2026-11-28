@@ -172,6 +172,20 @@ def localized(key: str, language: str, **values: str) -> str | None:
     return conduct(f"{key}_en", **values) if f"{key}_en" in load_conduct() else None
 
 
+def say(state: Any, key: str, **values: str) -> str:
+    """Respuesta fija en el idioma del turno que indica el cliente (spec 039).
+
+    Con ``turn_language == "en"`` se usa la variante ``_en``: la web en inglés lo pide y WhatsApp
+    lo marca cuando la persona escribe en inglés (spec 029), así un turno en inglés no recibe
+    saludos ni avisos en español. Sin ``turn_language``, o con español, todo sigue como antes.
+    """
+    if state.get("turn_language") == "en":
+        text = localized(key, "en", **values)
+        if text:
+            return text
+    return conduct(key, **values)
+
+
 def new_sensitive_kinds(state: Any) -> list[str]:
     """Tipos de datos sensibles del turno que todavía no tuvieron aviso en el hilo."""
     kinds = SENSITIVE_NOTICES & set(state.get("pii_notice") or [])
@@ -415,6 +429,11 @@ def _route_node(deps: GraphDeps):
         guided = care_config.enabled and deps.config.conversation.guided
         if care_config.enabled:
             signals = care.analyze(state["question"], care_state, care_config)
+            requested = state.get("turn_language")
+            if requested in ("es", "en"):
+                # Spec 039: el idioma que pide el cliente (la web en inglés) manda sobre el
+                # detectado: el agente responde en inglés aunque la pregunta llegue en español.
+                signals["language"] = requested
             signals["guided"] = guided  # type: ignore[typeddict-unknown-key]
             care.update_counters(signals, care_state, care_config)
         intent = detect_write_intent(state["question"], deps.router_model)
@@ -1397,16 +1416,16 @@ def _scripted_reply(state: ChatState, bridge: Any = care.DEFAULT_BRIDGE) -> dict
             anonymous = not stored.get("name") and identity.get("stage") != "recognized"
             if anonymous and not identity.get("offered"):
                 identity["offered"] = True
-                answer = conduct("farewell_offer")
+                answer = say(state, "farewell_offer")
             else:
-                answer = conduct("farewell")
+                answer = say(state, "farewell")
         elif AI_QUESTION.search(question):
-            answer = conduct("ai_disclosure")
+            answer = say(state, "ai_disclosure")
         elif stored.get("name"):
             # Memoria de largo plazo: el saludo usa el nombre guardado en el Store.
-            answer = conduct("greeting_named", name=stored["name"])
+            answer = say(state, "greeting_named", name=stored["name"])
         else:
-            answer = conduct("greeting")
+            answer = say(state, "greeting")
     elif route == "out_of_scope" and caring and reason == "crisis":
         answer = care.crisis_reply(playbook, care_state)
     elif route == "out_of_scope" and caring and reason in CARE_REASONS:
@@ -1417,7 +1436,7 @@ def _scripted_reply(state: ChatState, bridge: Any = care.DEFAULT_BRIDGE) -> dict
         # Nivel 1: el texto de la spec 018; después, un límite más firme sin cortar la atención.
         level = int(signals.get("hostility_level") or 1)
         answer = (
-            conduct("abuse")
+            say(state, "abuse")
             if level <= 1
             else care.pick(playbook, f"hostility.{level}", care_state)
         )
@@ -1426,7 +1445,7 @@ def _scripted_reply(state: ChatState, bridge: Any = care.DEFAULT_BRIDGE) -> dict
     elif caring:
         answer, citations = care.compose_clarify(signals, playbook, care_state)
     else:
-        answer = conduct("clarify")
+        answer = say(state, "clarify")
     return {
         "answer": answer,
         "citations": citations,
@@ -1523,7 +1542,7 @@ def identify_node(state: ChatState) -> dict[str, Any]:
         if event.get("explicit", True) or stage == "recognized":
             identity = dict(IDENTITY_STAGE_NONE)
             return reply(
-                conduct("identity_reset"),
+                say(state, "identity_reset"),
                 "el visitante pide empezar de nuevo",
                 client={"user_id": user_id, "reset": True},
             )
@@ -1532,21 +1551,23 @@ def identify_node(state: ChatState) -> dict[str, Any]:
     if event and event.get("kind") == "email":
         masked = event.get("masked")
         if not event.get("valid", True):
-            return reply(conduct("identity_invalid_email"), "correo con formato inválido")
+            return reply(say(state, "identity_invalid_email"), "correo con formato inválido")
         if identity.get("attempts", 0) >= MAX_THREAD_ATTEMPTS or registry is None:
-            return reply(conduct("identity_neutral"), "reconocimiento no disponible en este hilo")
+            return reply(
+                say(state, "identity_neutral"), "reconocimiento no disponible en este hilo"
+            )
         fp = str(event.get("fingerprint"))
         owner = registry.lookup(fp)
         if owner == user_id:
             name = _registered_name(store, user_id)
             return reply(
-                conduct("greeting_named", name=name) if name else conduct("identity_neutral"),
+                say(state, "greeting_named", name=name) if name else say(state, "identity_neutral"),
                 "el visitante ya está identificado",
             )
         if owner and not registry.is_locked(fp):
             identity.update(stage="awaiting_name_confirm", fingerprint=fp)
             return reply(
-                conduct("identity_confirm_name"),
+                say(state, "identity_confirm_name"),
                 "correo registrado: se pide confirmar el nombre",
                 client={"user_id": user_id, "masked_email": masked},
             )
@@ -1557,7 +1578,7 @@ def identify_node(state: ChatState) -> dict[str, Any]:
             return remember(name)
         identity["stage"] = "awaiting_name_new"
         return reply(
-            conduct("identity_ask_name"),
+            say(state, "identity_ask_name"),
             "correo nuevo: se pide el nombre para recordarlo",
             client={"user_id": user_id, "masked_email": masked},
         )
@@ -1574,7 +1595,7 @@ def identify_node(state: ChatState) -> dict[str, Any]:
         if owner and registered and names_match(registered, extract_name(question)):
             identity.update(stage="recognized", fingerprint=None, recognized_name=registered)
             return reply(
-                conduct("identity_recognized", name=registered),
+                say(state, "identity_recognized", name=registered),
                 "cliente reconocido por correo y nombre",
                 user_id=owner,
                 client={"user_id": owner, "recognized": True, "name": registered},
@@ -1583,7 +1604,7 @@ def identify_node(state: ChatState) -> dict[str, Any]:
             registry.record_failure(fp)
         identity["attempts"] = identity.get("attempts", 0) + 1
         identity["fingerprint"] = None
-        return reply(conduct("identity_neutral"), "confirmación de identidad no válida")
+        return reply(say(state, "identity_neutral"), "confirmación de identidad no válida")
 
     if stage == "awaiting_name_new":
         identity["stage"] = "none"
@@ -1608,19 +1629,19 @@ def remember_node(state: ChatState) -> dict[str, Any]:
     fp = identity.get("fingerprint")
     identity.update(fingerprint=None, masked=None)
     if decision.get("type") == "reject":
-        return {"answer": conduct("identity_declined"), "identity": identity}
+        return {"answer": say(state, "identity_declined"), "identity": identity}
     if decision.get("type") == "edit":
         args = decision.get("edited_action", {}).get("args", args)
     name = str(args.get("name") or "").strip()[:80]
     store = get_store()
     user_id = state.get("user_id", "anon")
     if store is None or not fp or not name:
-        return {"answer": conduct("identity_declined"), "identity": identity}
+        return {"answer": say(state, "identity_declined"), "identity": identity}
     UserProfile(store).save(user_id, {"name": name})
     IdentityRegistry(store).link(str(fp), user_id)
     identity.update(stage="recognized", recognized_name=name)
     return {
-        "answer": conduct("identity_saved", name=name),
+        "answer": say(state, "identity_saved", name=name),
         "identity": identity,
         "client": {"user_id": user_id, "recognized": True, "name": name},
     }

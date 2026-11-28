@@ -1,30 +1,31 @@
+import { messagesFor, useT, type Messages } from "../i18n";
+import { agent } from "../i18n/messages/agent";
 import type { PendingAction } from "../lib/types";
 
-/** Etiquetas de consentimiento por acción (spec 018, contracts/ui-views.md). */
-export const QUICK_REPLY_LABELS: Record<PendingAction["tool"], { approve: string; reject: string }> = {
-  remember_client: { approve: "Sí, recuérdame", reject: "No, gracias" },
-  save_profile: { approve: "Sí, guárdalo", reject: "No, gracias" },
-  save_preference: { approve: "Sí, guárdala", reject: "No" },
-  forget_memory: { approve: "Sí, olvida mis datos", reject: "Cancelar" },
-  export_conversation: { approve: "Sí, descárgala", reject: "No" },
-};
+type QuickReplyLabels = Record<PendingAction["tool"], { approve: string; reject: string }>;
 
-/** Pregunta de Valer-IA para cada acción pendiente. */
-export function quickReplyQuestion(action: PendingAction): string {
+/** Etiquetas de consentimiento por acción en español (spec 018, contracts/ui-views.md). */
+export const QUICK_REPLY_LABELS: QuickReplyLabels = agent.es.quick.labels;
+
+/** Pregunta de Valer-IA para cada acción pendiente (en el idioma activo si no se indica otro). */
+export function quickReplyQuestion(
+  action: PendingAction,
+  t: Messages["agent"]["quick"] = messagesFor().agent.quick,
+): string {
   const name = typeof action.args?.name === "string" ? action.args.name : "";
   switch (action.tool) {
     case "remember_client":
-      return `${name ? `Gracias, ${name}. ` : ""}¿Quieres que te recuerde para tus próximas visitas?`;
+      return t.rememberClient(name);
     case "save_profile":
-      return "¿Quieres que guarde estos datos para tus próximas conversaciones?";
+      return t.saveProfile;
     case "save_preference":
-      return "¿Quieres que recuerde esta preferencia?";
+      return t.savePreference;
     case "forget_memory":
-      return "¿Confirmas que olvide los datos que guardé sobre ti?";
+      return t.forgetMemory;
     case "export_conversation":
-      return "¿Quieres descargar esta conversación?";
+      return t.exportConversation;
     default:
-      return "¿Confirmas esta acción?";
+      return t.confirm;
   }
 }
 
@@ -38,10 +39,11 @@ export function QuickReplies({
   busy: boolean;
   onDecide: (decision: "approve" | "reject") => void;
 }) {
-  const labels = QUICK_REPLY_LABELS[action.tool] ?? { approve: "Sí", reject: "No" };
+  const t = useT().agent.quick;
+  const labels = (t.labels as QuickReplyLabels)[action.tool] ?? t.defaultLabels;
   return (
     <div className="quick-replies" data-testid="quick-replies">
-      <p className="chat-question quick-replies-question">{quickReplyQuestion(action)}</p>
+      <p className="chat-question quick-replies-question">{quickReplyQuestion(action, t)}</p>
       <div className="quick-replies-buttons">
         <button className="btn btn-accent" disabled={busy} onClick={() => onDecide("approve")} type="button">
           {labels.approve}

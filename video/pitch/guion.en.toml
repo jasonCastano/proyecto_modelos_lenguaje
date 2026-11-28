@@ -1,0 +1,230 @@
+# Guion en inglés americano del video pitch de Valer-IA (spec 039, contracts/pitch-en.md).
+#
+# Es la traducción de guion.toml y reutiliza sus planos aprobados (escenas.json). `pml pitch validate --lang en`
+# exige los mismos bloques, las mismas unidades de fuente y los mismos momentos (id, kind, shot y gráfico) que el
+# español; las tarjetas de perfil usan graficos/en/. Si un bloque menciona la planificación, dice «synthetic data».
+# Glosario: specs/039-sitio-ingles/copy-en.md. Lo revisa el integrante antes de publicar.
+
+version = "1.0.0"
+language = "en"
+max_seconds = 60
+pause_s = 0.5
+
+# Pronunciación para la voz en inglés (solo el audio; los subtítulos dicen «Valer-IA»). Con el texto tal cual, la
+# voz Harper dice «Valorier»; «Valer I A» queda más cerca de como se dice en español.
+[speech]
+"Valer-IA" = "Valer I A"
+
+# --------------------------------------------------------------------------- 01 gancho
+[[block]]
+id = "gancho"
+narration = "Manuelita began in 1864 as a mill to produce sugar. Valer-IA helps you get to know it through an agent that cites its sources."
+claims = ["unit_05fb8675575bb5a7"]
+
+[[block.cue]]
+id = "gancho.trapiche"
+word = "mill"
+kind = "plano"
+shot = "plano-01a"
+
+[[block.cue]]
+id = "gancho.valeria"
+# El reconocedor en inglés no escribe el nombre «Valer-IA»; se ancla en la palabra siguiente.
+word = "helps"
+kind = "plano"
+shot = "plano-01b"
+
+# --------------------------------------------------------------------------- 02 problema
+[[block]]
+id = "problema"
+narration = "Its public information is spread across reports, news, and the pages of four platforms: sugarcane, palm, aquaculture, and fruit."
+claims = ["unit_121e7e190f26cf4e"]
+
+[[block.cue]]
+id = "problema.informes"
+word = "reports"
+kind = "grafico"
+graphic = "icono-informes"
+from = [0.18, 0.22]
+to = [0.70, 0.76]
+hold_s = 1.3
+
+[[block.cue]]
+id = "problema.noticias"
+word = "news"
+kind = "grafico"
+graphic = "icono-noticias"
+from = [0.82, 0.22]
+to = [0.70, 0.76]
+hold_s = 1.3
+
+[[block.cue]]
+id = "problema.cana"
+word = "sugarcane"
+kind = "grafico"
+graphic = "icono-cana"
+from = [0.15, 0.40]
+to = [0.70, 0.76]
+hold_s = 1.3
+
+[[block.cue]]
+id = "problema.palma"
+word = "palm"
+kind = "grafico"
+graphic = "icono-palma"
+from = [0.85, 0.40]
+to = [0.70, 0.76]
+hold_s = 1.3
+
+[[block.cue]]
+id = "problema.acuicultura"
+word = "aquaculture"
+kind = "grafico"
+graphic = "icono-acuicultura"
+from = [0.20, 0.12]
+to = [0.70, 0.76]
+hold_s = 1.3
+
+[[block.cue]]
+id = "problema.frutas"
+word = "fruit"
+kind = "grafico"
+graphic = "icono-frutas"
+from = [0.80, 0.12]
+to = [0.70, 0.76]
+hold_s = 1.3
+
+# --------------------------------------------------------------------------- 03 solucion
+[[block]]
+id = "solucion"
+narration = "Valer-IA brings it all together in one agent for visitors, customers, suppliers, employees, and the plant team, so partners save time, decide with more confidence, and stop relying on outdated or unsupported information."
+claims = []
+
+[[block.cue]]
+id = "solucion.visitantes"
+word = "visitors"
+kind = "plano"
+shot = "plano-03a"
+
+[[block.cue]]
+id = "solucion.clientes"
+word = "customers"
+kind = "plano"
+shot = "plano-03a"
+
+[[block.cue]]
+id = "solucion.proveedores"
+word = "suppliers"
+kind = "plano"
+shot = "plano-03a"
+
+[[block.cue]]
+id = "solucion.colaboradores"
+word = "employees"
+kind = "plano"
+shot = "plano-03a"
+
+[[block.cue]]
+id = "solucion.planta"
+word = "plant team"
+kind = "plano"
+shot = "plano-03a"
+
+[[block.cue]]
+id = "solucion.aliados"
+word = "partners"
+kind = "plano"
+shot = "plano-03b"
+
+# --------------------------------------------------------------------------- 04 diferencia
+[[block]]
+id = "diferencia"
+narration = "It cites every source, calculates figures in code, and asks for a yes before saving anything."
+claims = []
+
+[[block.cue]]
+id = "diferencia.cita"
+word = "source"
+kind = "grafico"
+graphic = "icono-cita"
+from = [0.22, 0.24]
+to = [0.22, 0.20]
+
+[[block.cue]]
+id = "diferencia.calculo"
+word = "figures"
+kind = "grafico"
+graphic = "icono-calculo"
+from = [0.50, 0.24]
+to = [0.50, 0.20]
+
+[[block.cue]]
+id = "diferencia.confirmar"
+word = "yes"
+kind = "grafico"
+graphic = "icono-confirmar"
+from = [0.78, 0.24]
+to = [0.78, 0.20]
+
+# --------------------------------------------------------------------------- 05 uso
+[[block]]
+id = "uso"
+narration = "Choose your profile, ask your question, and check the sources. If you plan production, open the console with synthetic data."
+claims = []
+synthetic = true
+
+[[block.cue]]
+id = "uso.visitante"
+word = "profile"
+kind = "grafico"
+graphic = "en/perfil-visitante"
+from = [0.95, 0.30]
+to = [0.73, 0.30]
+
+[[block.cue]]
+id = "uso.cliente"
+word = "profile"
+offset_s = 0.35
+kind = "grafico"
+graphic = "en/perfil-cliente"
+from = [0.95, 0.39]
+to = [0.73, 0.39]
+
+[[block.cue]]
+id = "uso.proveedor"
+word = "profile"
+offset_s = 0.7
+kind = "grafico"
+graphic = "en/perfil-proveedor"
+from = [0.95, 0.48]
+to = [0.73, 0.48]
+
+[[block.cue]]
+id = "uso.colaborador"
+word = "profile"
+offset_s = 1.05
+kind = "grafico"
+graphic = "en/perfil-colaborador"
+from = [0.95, 0.57]
+to = [0.73, 0.57]
+
+[[block.cue]]
+id = "uso.planificador"
+word = "profile"
+offset_s = 1.4
+kind = "grafico"
+graphic = "en/perfil-planificador"
+from = [0.95, 0.66]
+to = [0.73, 0.66]
+
+# --------------------------------------------------------------------------- 06 accion
+[[block]]
+id = "accion"
+narration = "To know Manuelita, just ask. Go to Valer-IA, choose your profile, and ask your first question today."
+claims = []
+
+[[block.cue]]
+id = "accion.despedida"
+word = "Go"
+kind = "plano"
+shot = "plano-06"

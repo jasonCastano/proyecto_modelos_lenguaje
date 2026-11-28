@@ -84,8 +84,9 @@ contrato deben pasar sin red. Helpers compartidos en `tests/{silver,gold,tasks}_
 - Proceso por feature con Spec Kit: `specs/NNN-nombre/` (spec, plan, tasks, quickstart); ADRs en
   `docs/decisions/`. Cambios de prompts se registran en `docs/prompt_log.md`.
 - Cambios arquitectónicos, tecnológicos o de proceso actualizan `CONSTITUTION.md` en el mismo commit.
-- Ramas + PR (no push a `main`), Conventional Commits; UI, comentarios y commits en español, identificadores
-  en inglés. Ruff con `line-length = 100`.
+- Ramas + PR (no push a `main`), Conventional Commits; UI en español e inglés (spec 039: textos en
+  `web/src/i18n/messages/` y `config/i18n/server.en.toml`), comentarios y commits en español,
+  identificadores en inglés. Ruff con `line-length = 100`.
 - **Autoría** (`CONSTITUTION.md` §4.3, ADR 0017): solo `jasonCastano` y `Robertto48` hacen commits, PRs, tags
   y releases. Claude Code prepara los cambios y no hace `git commit`, `git push` ni `gh pr create` salvo
   autorización explícita del integrante; nunca añade `Co-authored-by`, `Signed-off-by` ni firmas

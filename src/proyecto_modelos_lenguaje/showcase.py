@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from .api_models import CorpusMetric, DataStatus, EvidenceLink, ShowcaseResponse, ShowcaseSection
 from .app_metrics import AppMetrics, load_app_metrics
+from .i18n import resolve_language, text
 
 REPO = "https://github.com/jasonCastano/proyecto_modelos_lenguaje/blob/main"
 
@@ -122,8 +123,45 @@ def _metrics(metrics: AppMetrics) -> list[CorpusMetric]:
     ]
 
 
-def build_showcase(metrics: AppMetrics | None = None) -> ShowcaseResponse:
-    """Return the narrative plus real metrics for the one-page showcase."""
+def _localized_metric(metric: CorpusMetric, current: AppMetrics, lang: str) -> CorpusMetric:
+    """Etiqueta y unidad en inglés (``showcase.metric.<key>.label|unit``); el valor no cambia."""
+    return metric.model_copy(
+        update={
+            "label": text(f"showcase.metric.{metric.key}.label", lang, metric.label),
+            "unit": text(
+                f"showcase.metric.{metric.key}.unit",
+                lang,
+                metric.unit,
+                total=current.coverage_total,
+            ),
+        }
+    )
+
+
+def _localized_section(
+    section: ShowcaseSection, metrics: dict[str, CorpusMetric], lang: str
+) -> ShowcaseSection:
+    """Título, cuerpo y etiquetas de evidencia en inglés; ``id``, enlaces y estado iguales."""
+    prefix = f"showcase.section.{section.id}"
+    evidence = [
+        link.model_copy(update={"label": text(f"{prefix}.evidence.{index}", lang, link.label)})
+        for index, link in enumerate(section.evidence, start=1)
+    ]
+    return section.model_copy(
+        update={
+            "title": text(f"{prefix}.title", lang, section.title),
+            "body": text(f"{prefix}.body", lang, section.body),
+            "metrics": [metrics[metric.key] for metric in section.metrics],
+            "evidence": evidence,
+        }
+    )
+
+
+def build_showcase(metrics: AppMetrics | None = None, lang: str | None = None) -> ShowcaseResponse:
+    """Return the narrative plus real metrics for the one-page showcase.
+
+    ``lang="en"`` translates titles, bodies and labels (spec 039); anything else keeps Spanish.
+    """
     current = metrics or load_app_metrics()
     all_metrics = _metrics(current)
     by_key = {metric.key: metric for metric in all_metrics}
@@ -378,6 +416,11 @@ def build_showcase(metrics: AppMetrics | None = None) -> ShowcaseResponse:
             ],
         ),
     ]
+
+    if resolve_language(lang) == "en":
+        all_metrics = [_localized_metric(metric, current, "en") for metric in all_metrics]
+        by_key = {metric.key: metric for metric in all_metrics}
+        sections = [_localized_section(section, by_key, "en") for section in sections]
 
     return ShowcaseResponse(
         generated_at=datetime.now(UTC).isoformat(timespec="seconds"),

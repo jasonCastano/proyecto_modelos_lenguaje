@@ -637,7 +637,11 @@ def test_web_data_matches_the_published_script() -> None:
     actual = (pitch.PROJECT_ROOT / "web" / "src" / "data" / "pitch.ts").read_text(encoding="utf-8")
     script = pitch.load_script(pitch.PITCH_ROOT)
     if f'PITCH_SCRIPT_VERSION = "{script.version}"' in actual:
-        assert actual.replace("\r\n", "\n") == pitch.render_web_data(script)
+        # Spec 039: debajo va el bloque con cada idioma publicado.
+        langs = pitch.published_languages()
+        scripts = {lang: pitch.load_script(pitch.PITCH_ROOT, lang) for lang in langs}
+        expected = pitch.render_web_data(script) + pitch.render_web_versions(scripts)
+        assert actual.replace("\r\n", "\n") == expected
     else:
         assert 'PITCH_SCRIPT_VERSION = "1.1.0"' in actual
 

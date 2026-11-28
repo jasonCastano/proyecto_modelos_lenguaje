@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { photoSrc, photoSrcSet, PHOTOS } from "../../data/photos";
 import { productByKey } from "../../data/products";
+import { useT } from "../../i18n";
 import { Link } from "../../lib/router";
 import { PRODUCT_GLYPHS } from "../brand/ProductGlyphs";
 
@@ -18,6 +19,8 @@ const LANES = [
 ] as const;
 
 function Diagram({ paused }: { paused: boolean }) {
+  const t = useT();
+  const copy = t.home.planning;
   const ref = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
@@ -36,9 +39,7 @@ function Diagram({ paused }: { paused: boolean }) {
       role="img"
       viewBox="0 0 540 340"
     >
-      <title id="diagram-title">
-        La caña entra al optimizador, que la reparte entre azúcar, etanol y energía.
-      </title>
+      <title id="diagram-title">{copy.diagramTitle}</title>
       {LANES.map((lane) => (
         <path
           className="flow-diagram__line"
@@ -68,13 +69,13 @@ function Diagram({ paused }: { paused: boolean }) {
       <g className="flow-diagram__node">
         <rect height="88" rx="14" width="96" x="14" y="126" />
         <PRODUCT_GLYPHS.cane height={30} width={30} x={47} y={140} />
-        <text x="62" y="194">Caña</text>
+        <text x="62" y="194">{copy.cane}</text>
       </g>
       <g className="flow-diagram__node flow-diagram__node--core">
         <rect height="88" rx="14" width="112" x="196" y="126" />
-        <text x="252" y="164">Optimizador</text>
+        <text x="252" y="164">{copy.optimizer}</text>
         <text className="flow-diagram__small" x="252" y="186">
-          programación lineal
+          {copy.linearProgramming}
         </text>
       </g>
       {LANES.map((lane) => {
@@ -86,7 +87,7 @@ function Diagram({ paused }: { paused: boolean }) {
             <circle cx="360" cy={lane.y} fill={product.color} r="16" />
             <Glyph height={20} width={20} x={350} y={lane.y - 10} />
             <text className="flow-diagram__label" x="388" y={lane.y + 6}>
-              {product.name}
+              {t.home.products[lane.key] ?? product.name}
             </text>
           </g>
         );
@@ -102,6 +103,8 @@ export function PlanningBand() {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
   const photo = PHOTOS.cosecha;
+  const t = useT();
+  const copy = t.home.planning;
 
   return (
     <section
@@ -112,15 +115,14 @@ export function PlanningBand() {
       <div className="wrap planning-band__grid">
         <div className="planning-band__text">
           <h2 className="site-h2" id="planificacion-title">
-            La caña de la semana, repartida por un optimizador
+            {copy.title}
           </h2>
           <p className="site-lead">
-            Si llega menos caña, Valer-IA calcula cuánto azúcar, etanol y energía cumplen los
-            compromisos, qué lo limita y una alternativa. Usa datos sintéticos.
+            {copy.lead}
           </p>
           <div className="planning-band__actions">
             <Link className="btn" to="/planificacion">
-              Abrir la planificación
+              {copy.open}
             </Link>
             <button
               aria-pressed={paused}
@@ -128,14 +130,14 @@ export function PlanningBand() {
               onClick={() => setPaused((value) => !value)}
               type="button"
             >
-              {paused ? "Reanudar el diagrama" : "Pausar el diagrama"}
+              {paused ? copy.resume : copy.pause}
             </button>
           </div>
         </div>
         <div className="planning-band__visual">
           <div className="photo planning-band__photo">
             <img
-              alt={photo.alt}
+              alt={t.home.photoAlts[photo.id] ?? photo.alt}
               data-source="stand-in"
               data-subject={photo.subject}
               decoding="async"

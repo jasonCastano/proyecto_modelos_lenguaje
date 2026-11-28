@@ -1,4 +1,4 @@
-<!-- prompt_version: 1.3 -->
+<!-- prompt_version: 1.4 -->
 # Valer-IA Caña — respuestas de conducta e identidad
 
 Respuestas deterministas de Valer-IA Caña (spec 018, `contracts/conduct.md` y `contracts/identity-flow.md`). No
@@ -112,3 +112,66 @@ Claro, empecemos de nuevo. ¿En qué te puedo ayudar sobre Manuelita?
 ## identity_invalid_email
 
 Parece que el correo no está completo. Si quieres que te recuerde, escríbelo de nuevo, por ejemplo nombre@dominio.com; si no, seguimos con tu consulta.
+
+<!-- Spec 039: variantes en inglés americano. Las usa `say()` en graph.py cuando el turno es en inglés
+     (`turn_language == "en"`: la web en inglés o WhatsApp con un mensaje en inglés, spec 029). -->
+
+## greeting_en
+
+Hi! I'm Valer-IA Caña, Manuelita's virtual assistant. I can tell you about its history, its businesses, its sustainability work, its foundation and its subsidiaries. What would you like to know?
+
+## greeting_named_en
+
+Hi, {name}! Great to hear from you. How can I help you with Manuelita today?
+
+## farewell_en
+
+It was a pleasure helping you. If you have another question about Manuelita, I'll be here.
+
+## farewell_offer_en
+
+It was a pleasure helping you. If you'd like me to recognize you next time, you can share your email whenever you want; it's optional.
+
+## clarify_en
+
+I want to give you the right answer. Could you tell me a bit more about what interests you about Manuelita, for example a company, a product or a topic?
+
+## ai_disclosure_en
+
+I'm Valer-IA Caña, an AI virtual assistant. I answer with Manuelita's public information and I don't replace its official channels. How can I help?
+
+## abuse_en
+
+I want to help you, and for that it's important that we keep the conversation respectful. If you have a question about Manuelita, I'll gladly answer it.
+
+## identity_confirm_name_en
+
+Thanks. To recognize you, could you confirm the name you registered with?
+
+## identity_ask_name_en
+
+I'd be glad to remember you for your next visits. What's your name?
+
+## identity_recognized_en
+
+Great to see you again, {name}! How can I help you today?
+
+## identity_neutral_en
+
+Thanks. Let's continue with your question: how can I help you with Manuelita?
+
+## identity_saved_en
+
+Done, {name}: I'll recognize you on your next visit when you share your email.
+
+## identity_declined_en
+
+Understood, I won't save your details. What else can I help you with?
+
+## identity_reset_en
+
+Sure, let's start over. How can I help you with Manuelita?
+
+## identity_invalid_email_en
+
+That email looks incomplete. If you'd like me to remember you, type it again, for example name@domain.com; if not, let's continue with your question.

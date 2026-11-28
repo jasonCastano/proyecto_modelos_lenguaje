@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError } from "../lib/types";
 import type { ApiError, CitedAnswer, FaqItem, Mode, TaskKind } from "../lib/types";
 import * as api from "../lib/api";
+import { messagesFor } from "../i18n";
 
 export type RagStatus = "idle" | "submitting" | "success" | "fallback" | "error";
 
@@ -17,7 +18,7 @@ function toApiError(error: unknown): ApiError {
   }
   return {
     code: "unexpected_error",
-    message: "Ocurrió un error inesperado. Revisa la consola y vuelve a intentar.",
+    message: messagesFor().evidence.unexpectedError,
     retryable: true,
     action: "reintentar",
   };

@@ -1,20 +1,25 @@
+/**
+ * Formatos y etiquetas compartidos (spec 039): siguen el idioma activo. Los números usan el formato del idioma
+ * (es-CO o en-US) sin cambiar su valor.
+ */
+import { formatNumber as formatLocalNumber } from "../i18n/format";
+import { messagesFor } from "../i18n";
 import type { Citation } from "./types";
 
-const numberFormat = new Intl.NumberFormat("es-CO");
-
 export function formatNumber(value: number): string {
-  return numberFormat.format(value);
+  return formatLocalNumber(value);
 }
 
 export function formatMetricValue(value: number): string {
-  return numberFormat.format(value);
+  return formatLocalNumber(value);
 }
 
 export function citationLocation(citation: Citation): string {
+  const t = messagesFor().shell;
   const section = citation.section_path.length
-    ? `sección: ${citation.section_path.join(" > ")}`
-    : "sin sección";
-  const page = citation.page ? `, p. ${citation.page}` : "";
+    ? t.citationSection(citation.section_path.join(" > "))
+    : t.citationNoSection;
+  const page = citation.page ? t.citationPage(citation.page) : "";
   const time = citation.time_start !== null && citation.time_start !== undefined
     ? `, ${Math.round(citation.time_start)} s`
     : "";
@@ -22,19 +27,5 @@ export function citationLocation(citation: Citation): string {
 }
 
 export function statusLabel(status: string): string {
-  const labels: Record<string, string> = {
-    ok: "Con evidencia",
-    fallback: "Sin evidencia",
-    error: "Error controlado",
-    ready: "Lista",
-    review: "Revisar",
-    missing_evidence: "Sin evidencia",
-    done: "Completado",
-    partial: "En curso",
-    pending: "Pendiente",
-    complete: "Completo",
-    incomplete: "Incompleto",
-    unknown: "Desconocido",
-  };
-  return labels[status] ?? status;
+  return messagesFor().shell.status[status] ?? status;
 }

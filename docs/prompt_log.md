@@ -11,9 +11,15 @@ provienen de ejecuciones reales; no se estiman a mano.
 | Resumen | `prompts/summary.md` | 1.0 | `f6cd198ba529` | idem |
 | FAQ | `prompts/faq.md` | 1.0 | `9bafea161abb` | idem |
 | Q&A línea base (evaluación) | `prompts/qa_zero_shot.md` | 0.1-zero-shot | `474d712010c9` | idem, mínimas; sin reglas anti-alucinación |
+| Bienvenida (spec 039) | `prompts/welcome.md` | 1.1 | `adbf8f077ff8` | assistant, text, assistant_en, text_en, citations (mismas citas en los dos idiomas) |
+| Respuestas fijas (spec 039) | `prompts/conduct.md` | 1.4 | `cf53cdd74868` | 15 variantes `_en` nuevas (saludo, despedida, aclaración, identidad, abuso); las usa `say()` con `turn_language="en"` |
 
 El hash completo se registra en cada resultado (`prompt_sha256`) y se puede reproducir con
 `uv run python -c "from proyecto_modelos_lenguaje.tasks import load_prompt; print(load_prompt('qa').sha256)"`.
+
+Spec 039: con `language="en"`, Q&A, Resumen y FAQ añaden al final del prompt de sistema la instrucción
+`ENGLISH_INSTRUCTION` de `tasks.py` (responder en inglés americano, sin tocar etiquetas de cita ni títulos de
+fuentes). Sin idioma, el prompt es el mismo y su hash no cambia.
 
 ## 2. Parámetros
 

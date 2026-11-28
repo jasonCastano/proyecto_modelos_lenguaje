@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
+import { useT } from "../../i18n";
 import { ApiClientError, type PendingProposal, type ProposalOutcome } from "../../lib/types";
 
 interface ProposalDialogProps {
@@ -14,6 +15,7 @@ interface ProposalDialogProps {
 }
 
 export function ProposalDialog({ disabled, create, decide }: ProposalDialogProps) {
+  const t = useT().planning.proposal;
   const [pending, setPending] = useState<PendingProposal | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -28,7 +30,7 @@ export function ProposalDialog({ disabled, create, decide }: ProposalDialogProps
   function errorText(caught: unknown): string {
     return caught instanceof ApiClientError
       ? caught.apiError.message
-      : "No se pudo completar la acción. Vuelve a intentarlo.";
+      : t.error;
   }
 
   async function open() {
@@ -83,7 +85,7 @@ export function ProposalDialog({ disabled, create, decide }: ProposalDialogProps
         ref={opener}
         type="button"
       >
-        Guardar propuesta
+        {t.save}
       </button>
       {notice ? (
         <p className="proposal__notice" data-kind={notice.kind} role="status">
@@ -115,7 +117,7 @@ export function ProposalDialog({ disabled, create, decide }: ProposalDialogProps
                 ref={yes}
                 type="button"
               >
-                Sí, guardar
+                {t.yes}
               </button>
               <button
                 className="action action--quiet"
@@ -124,7 +126,7 @@ export function ProposalDialog({ disabled, create, decide }: ProposalDialogProps
                 ref={no}
                 type="button"
               >
-                No
+                {t.no}
               </button>
             </div>
           </div>

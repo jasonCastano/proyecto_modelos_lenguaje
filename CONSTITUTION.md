@@ -1,6 +1,6 @@
 # Constitución del Proyecto — RAG Ingenio Manuelita
 
-**Versión**: 2.11.1 | **Ratificada**: 2026-10-29 | **Última enmienda**: 2026-11-28
+**Versión**: 2.12.0 | **Ratificada**: 2026-10-29 | **Última enmienda**: 2026-11-28
 
 **Equipo**: Jason Alejandro Castaño · Roberto José Guerrero
 
@@ -320,6 +320,17 @@ uv.lock
     proyecto (E.164 con indicativo, fuera de Git) y lo expone `GET /api/channels/whatsapp`, público y de solo
     lectura, únicamente dentro del enlace y el QR. Sin número válido no hay enlace ni QR: la pestaña lo dice y
     lleva al Agente. El número no se registra (regla 10).
+  - Interfaz bilingüe (spec 039, ADR 0041): la web existe en español (predeterminado) e inglés americano, con un
+    selector «ES | EN» en la barra. El idioma se resuelve por `?lang=`, lo guardado en el navegador y el idioma
+    del navegador, y se declara en `<html lang>`. Todo texto de interfaz vive en los diccionarios por área de
+    `web/src/i18n/messages/`, con el inglés tipado igual que el español (una traducción faltante no compila).
+    El idioma es **opcional** en la API (`?lang=en` o `language: "en"`): sin él todo responde como antes; con
+    inglés, el agente responde en inglés aunque la pregunta llegue en español, las respuestas fijas usan las
+    variantes `_en` de `prompts/conduct.md` y los textos fijos del servidor salen de
+    `config/i18n/server.en.toml`. Nunca se traducen citas, títulos de fuentes, identificadores ni códigos de
+    error, y las descripciones de herramientas que lee el modelo siguen en español. Sin traducción automática ni
+    servicios externos: el inglés se escribe y lo revisa el integrante. El código, los comentarios, los commits y
+    la documentación siguen en español.
 - La app DEBE ejecutarse con `make app` o `uv run python -m proyecto_modelos_lenguaje.webbuild --serve` desde un
   clon limpio. `web/dist` no se versiona: ambos compilan la web si falta o si sus fuentes cambiaron (huella en
   `web/dist/.build-stamp`) y repiten `npm ci` si cambió `package-lock.json`. Arrancar `uvicorn` a mano con una
@@ -1048,6 +1059,7 @@ La tabla ítem por ítem está en `specs/025-agentes-manuelita-idea7/spec.md`.
 | 2.10.0 | 2026-11-27 | **MINOR**: pestaña WhatsApp en la web (spec 032, ADR 0038): quinta área `/whatsapp` con el enlace al chat (WhatsApp Web en computador, aplicación en teléfono) y un QR generado con `segno`; el número sale de `VALERIA_WHATSAPP_NUMBER` en el `.env` externo y lo expone `GET /api/channels/whatsapp`, público y de solo lectura (§3.7). Requiere la aprobación de ambos integrantes. |
 | 2.11.0 | 2026-11-28 | **MINOR**: respuesta a cuentas de WhatsApp identificadas solo por ID (spec 033, ADR 0039): un parche versionado, anclado y verificado por `ops check` corrige el componente de WhatsApp mientras no exista la corrección oficial (regla 8); los ID `…@lid` se seudonimizan como los números (regla 10); las entregas tardías (más de 15 minutos) se descartan sin responder. Requiere la aprobación de ambos integrantes. |
 | 2.11.1 | 2026-11-28 | **PATCH**: segundo parche versionado del componente de WhatsApp bajo la regla 8 (spec 037, ADR 0040): `whatsapp-sticker.mjs` expone `sendSticker` en el listener activo y envía los `valeria-*.webp` como sticker nativo por el adaptador de salida (OpenClaw aísla el runtime por plugin); se verifica con `ops check` (`soporte-sticker`, `stickers-hoy`). Sin cambio de principios. |
+| 2.12.0 | 2026-11-28 | **MINOR**: Valer-IA bilingüe (spec 039, ADR 0041): la interfaz existe en español e inglés americano con selector en la barra; el idioma es opcional en la API y, con inglés, el agente, la bienvenida, las tareas de los Módulos 1 y 2 y los textos fijos del servidor responden en inglés; en WhatsApp, un turno en inglés recibe las respuestas fijas en inglés (§3.7). La convención «UI en español» pasa a «UI en español e inglés». Requiere la aprobación de ambos integrantes. |
 | 2.0.0 | 2026-11-24 | **MAJOR**: el producto final se reenfoca en la idea 7 (spec 025, ADR 0029). Valer-IA pasa a ser una plataforma de agentes por perfil (visitante, cliente B2B, proveedor, colaborador y planificador) con un agente de planificación industrial (simulador y optimizador lineal sobre datos sintéticos declarados). §1 producto final; Fase 3 reglas 16–21; §8.4 reenfoque. Las reglas 8–15 siguen vigentes. |
 | 1.16.0 | 2026-11-23 | Fase 3 concretada para el Anuncio 007 (spec 024, ADR 0028): WhatsApp por OpenClaw con un solo agente y plugin puente; número de un integrante con allowlist y emparejamiento solo en la jornada; seudónimos HMAC; catálogo único de 20 herramientas; MCP de solo lectura y modo degradado; SQLite como equivalente de PostgresSaver; Node/TypeScript solo para el plugin; dependencias `mcp`, `scikit-learn` y `matplotlib`; §8.4 rúbrica del Módulo 3; documentos de despliegue, manual y rúbrica. |
 | 1.15.0 | 2026-11-23 | Dictado por voz local con faster-whisper y privacidad del audio (spec 023, ADR 0027). |
@@ -1247,4 +1259,4 @@ Fecha: 2026-10-29
 
 ---
 
-**Versión**: 2.11.1 | **Ratificada**: 2026-10-29 | **Última enmienda**: 2026-11-28
+**Versión**: 2.12.0 | **Ratificada**: 2026-10-29 | **Última enmienda**: 2026-11-28

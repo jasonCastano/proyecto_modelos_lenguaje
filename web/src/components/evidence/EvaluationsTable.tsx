@@ -1,34 +1,39 @@
 /** Evaluaciones publicadas (spec 026, FR-023): la cifra honesta, también las que no cumplen. */
+import { useT, type Messages } from "../../i18n";
 import type { PublishedEvaluation } from "../../lib/types";
 
 const REPO = "https://github.com/jasonCastano/proyecto_modelos_lenguaje/blob/main/";
 
-function verdict(meets: PublishedEvaluation["meets"]): { key: string; text: string } {
-  if (meets === "partial") return { key: "partial", text: "parcial" };
-  return meets ? { key: "yes", text: "cumple" } : { key: "no", text: "no cumple" };
+function verdict(
+  meets: PublishedEvaluation["meets"],
+  e: Messages["evidence"],
+): { key: string; text: string } {
+  if (meets === "partial") return { key: "partial", text: e.verdictPartial };
+  return meets ? { key: "yes", text: e.verdictYes } : { key: "no", text: e.verdictNo };
 }
 
 export function EvaluationsTable({ evaluations }: { evaluations: PublishedEvaluation[] }) {
+  const e = useT().evidence;
   return (
     <section aria-labelledby="evaluations-title" className="evaluations">
       <h2 className="panel-title" id="evaluations-title">
-        Evaluaciones publicadas
+        {e.evaluationsTitle}
       </h2>
       <div className="table-scroll">
         <table className="evaluations__table">
-          <caption className="visually-hidden">Evaluaciones publicadas con su meta</caption>
+          <caption className="visually-hidden">{e.evaluationsCaption}</caption>
           <thead>
             <tr>
-              <th scope="col">Evaluación</th>
-              <th scope="col">Resultado</th>
-              <th scope="col">Meta</th>
-              <th scope="col">Estado</th>
-              <th scope="col">Fecha</th>
+              <th scope="col">{e.colEvaluation}</th>
+              <th scope="col">{e.colResult}</th>
+              <th scope="col">{e.colTarget}</th>
+              <th scope="col">{e.colState}</th>
+              <th scope="col">{e.colDate}</th>
             </tr>
           </thead>
           <tbody>
             {evaluations.map((row) => {
-              const state = verdict(row.meets);
+              const state = verdict(row.meets, e);
               return (
                 <tr key={row.id}>
                   <th scope="row">

@@ -11,6 +11,10 @@ Kling 4.0). Este módulo cubre:
 - ``align`` (en ``pitch_sync``): tiempos de cada palabra y de cada momento;
 - ``assemble``: el borrador con ffmpeg (planos reajustados, narración, gráficos, subtítulos);
 - ``check`` y ``publish``: validan el borrador y lo copian a la web, sin perder la v1 (FR-022).
+
+Spec 039: cada paso recibe ``lang`` (``es`` por defecto, lo de siempre; ``en`` para la versión en
+inglés). La versión en inglés reutiliza los planos aprobados de ``escenas.json`` y solo cambia el
+guion, la narración, la sincronía, las tarjetas de perfil y los archivos publicados (``LangPaths``).
 """
 
 from __future__ import annotations
@@ -42,6 +46,7 @@ CAPTIONS_NAME = "pitch-valeria.es.vtt"
 POSTER_NAME = "pitch-valeria.webp"
 DRAFT_DIR = "borrador"
 MONTAGE_NAME = "montaje.json"
+LANGUAGES = ("es", "en")
 
 BLOCK_ORDER = ("gancho", "problema", "solucion", "diferencia", "uso", "accion")
 USE_STEPS = {
@@ -50,6 +55,14 @@ USE_STEPS = {
     "fuente": "fuentes",
     "planific": "planificación",
 }
+USE_STEPS_EN = {
+    "profile": "profile",
+    "question": "question",
+    "source": "sources",
+    "plan": "planning",
+}
+# «plan», «plans», «planning», «planner», pero no «plant» (el equipo de planta).
+PLANNING_EN = re.compile(r"\bplan(?:s|ning|ner|ners)?\b")
 # v2: manda la duración total (narración + pausas ≤ 60 s); el tope por bloque solo evita textos
 # desmedidos (la escena 03 ampliada tiene 31 palabras, FR-001).
 MAX_WORDS = 40
@@ -85,12 +98,62 @@ VIDEO_BUFSIZE = "6M"
 DISCLAIMER = (
     "Video generado con IA · Valer-IA es un proyecto académico, no un canal oficial de Manuelita"
 )
+DISCLAIMER_EN = (
+    "AI-generated video · Valer-IA is an academic project, not an official Manuelita channel"
+)
+DISCLAIMERS = {"es": DISCLAIMER, "en": DISCLAIMER_EN}
 NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 STEP_NUMBER = re.compile(r"(?:^|·)\s*\d\s")
 
 
 class PitchError(RuntimeError):
     """Error de producción del pitch con un mensaje accionable."""
+
+
+@dataclass(frozen=True, slots=True)
+class LangPaths:
+    """Archivos de una versión del pitch (spec 039, data-model.md «PitchLanguage»)."""
+
+    lang: str
+    script: str
+    narration: str
+    sync: str
+    draft: str
+    video: str
+    captions: str
+    poster: str
+    transcript: str
+    graphics: str
+
+
+def lang_paths(lang: str = "es") -> LangPaths:
+    if lang == "es":
+        return LangPaths(
+            "es",
+            "guion.toml",
+            "narracion",
+            pitch_sync.SYNC_NAME,
+            DRAFT_DIR,
+            VIDEO_NAME,
+            CAPTIONS_NAME,
+            POSTER_NAME,
+            "transcripcion.md",
+            "",
+        )
+    if lang == "en":
+        return LangPaths(
+            "en",
+            "guion.en.toml",
+            "narracion/en",
+            "sincronia.en.json",
+            f"{DRAFT_DIR}/en",
+            "pitch-valeria.en.mp4",
+            "pitch-valeria.en.vtt",
+            "pitch-valeria.en.webp",
+            "transcripcion.en.md",
+            "en/",
+        )
+    raise PitchError(f"Idioma no soportado: {lang!r} (es o en).")
 
 
 # --------------------------------------------------------------------------- modelos
@@ -129,6 +192,15 @@ class PitchScript:
     max_seconds: float
     blocks: tuple[PitchBlock, ...]
     pause_s: float = 0.5
+    # Spec 039: cómo debe pronunciar la voz algunos nombres («Valer-IA» → «Valer I A»). Solo cambia
+    # el audio; los subtítulos, la transcripción y la web usan ``narration`` tal cual.
+    speech: tuple[tuple[str, str], ...] = ()
+
+    def spoken(self, block: PitchBlock) -> str:
+        text = block.narration
+        for written, said in self.speech:
+            text = text.replace(written, said)
+        return text
 
     def block(self, block_id: str) -> PitchBlock:
         for block in self.blocks:
@@ -215,8 +287,11 @@ def _cue(item: Mapping[str, Any]) -> PitchCue:
     )
 
 
-def load_script(root: Path = PITCH_ROOT) -> PitchScript:
-    data = tomllib.loads((root / "guion.toml").read_text(encoding="utf-8"))
+def load_script(root: Path = PITCH_ROOT, lang: str = "es") -> PitchScript:
+    path = root / lang_paths(lang).script
+    if not path.is_file():
+        raise PitchError(f"Falta el guion {path.name} del idioma {lang}.")
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
     blocks = tuple(
         PitchBlock(
             id=str(item.get("id", "")),
@@ -234,6 +309,7 @@ def load_script(root: Path = PITCH_ROOT) -> PitchScript:
         max_seconds=float(data.get("max_seconds", 0)),
         blocks=blocks,
         pause_s=float(data.get("pause_s", 0.5)),
+        speech=tuple((str(k), str(v)) for k, v in (data.get("speech") or {}).items()),
     )
 
 
@@ -365,16 +441,26 @@ def _validate_cues(root: Path, script: PitchScript, report: ValidationReport) ->
                 report.errors.append(f"{where}: offset_s ≥ 0 y hold_s > 0.")
 
 
+def _mentions_planning(text: str, lang: str) -> bool:
+    plain_text = plain(text)
+    return bool(PLANNING_EN.search(plain_text)) if lang == "en" else "planific" in plain_text
+
+
 def _validate_script(
-    root: Path, script: PitchScript, gold_dir: Path, report: ValidationReport
+    root: Path,
+    script: PitchScript,
+    gold_dir: Path,
+    report: ValidationReport,
+    lang: str = "es",
 ) -> None:
     report.blocks = len(script.blocks)
     report.max_seconds = script.max_seconds
     ids = tuple(block.id for block in script.blocks)
     if ids != BLOCK_ORDER:
         report.errors.append(f"El guion debe tener 6 bloques en el orden {', '.join(BLOCK_ORDER)}.")
-    if script.language != "es":
-        report.errors.append('El guion debe estar en español (language = "es").')
+    if script.language != lang:
+        name = "español" if lang == "es" else "inglés"
+        report.errors.append(f'El guion debe estar en {name} (language = "{lang}").')
     if not 0 < script.max_seconds <= MAX_SECONDS:
         report.errors.append(f"max_seconds debe ser mayor que 0 y como máximo {MAX_SECONDS}.")
     low, high = PAUSE_RANGE
@@ -404,17 +490,18 @@ def _validate_script(
             if number not in sources:
                 report.unsupported_numbers.append({"block": block.id, "number": number})
                 report.errors.append(f"La cifra {number} del bloque {block.id} no tiene fuente.")
-        mentions_planning = "planific" in plain(f"{block.narration} {block.on_screen}")
-        if (block.synthetic or mentions_planning) and "datos sinteticos" not in plain(
-            block.narration
-        ):
+        mentions_planning = _mentions_planning(f"{block.narration} {block.on_screen}", lang)
+        label = "synthetic data" if lang == "en" else "datos sinteticos"
+        if (block.synthetic or mentions_planning) and label not in plain(block.narration):
+            shown = "«synthetic data»" if lang == "en" else "«datos sintéticos»"
             report.errors.append(
-                f"El bloque {block.id} menciona la planificación: debe decir «datos sintéticos»."
+                f"El bloque {block.id} menciona la planificación: debe decir {shown}."
             )
     if "uso" in ids:
         use = script.block("uso")
         text = plain(f"{use.narration} {use.on_screen}")
-        missing = [name for stem, name in USE_STEPS.items() if stem not in text]
+        steps = USE_STEPS_EN if lang == "en" else USE_STEPS
+        missing = [name for stem, name in steps.items() if stem not in text]
         if missing:
             report.errors.append(
                 "El bloque uso debe nombrar perfil, pregunta, fuentes y planificación; falta: "
@@ -544,16 +631,78 @@ def _validate_register(
                     )
 
 
+def _cue_shape(cue: PitchCue) -> tuple[str, str, str | None, str | None]:
+    graphic = Path(cue.graphic).name if cue.graphic else None
+    return cue.id, cue.kind, cue.shot, graphic
+
+
+def _validate_parity(
+    root: Path,
+    source: PitchScript,
+    script: PitchScript,
+    paths: LangPaths,
+    report: ValidationReport,
+) -> None:
+    """Spec 039: la versión traducida tiene los mismos bloques, fuentes y momentos.
+
+    Un gráfico con versión propia del idioma (``graficos/en/perfil-cliente.svg``) debe usarse en
+    esa versión; los demás (los íconos, sin texto) se comparten.
+    """
+    theirs = {block.id: block for block in script.blocks}
+    for block in source.blocks:
+        other = theirs.get(block.id)
+        if other is None:
+            continue  # el orden de los bloques ya se reporta aparte
+        if sorted(other.claims) != sorted(block.claims):
+            report.errors.append(
+                f"{paths.script}: el bloque {block.id} debe citar las mismas unidades que el "
+                "español."
+            )
+        if other.synthetic != block.synthetic:
+            report.errors.append(f"{paths.script}: el bloque {block.id} difiere en synthetic.")
+        if [_cue_shape(c) for c in other.cues] != [_cue_shape(c) for c in block.cues]:
+            report.errors.append(
+                f"{paths.script}: el bloque {block.id} debe tener los mismos momentos (id, kind, "
+                "shot y gráfico) que el español."
+            )
+        for cue in other.cues:
+            if not cue.graphic or not paths.graphics:
+                continue
+            localized = f"{paths.graphics}{Path(cue.graphic).name}"
+            own = (root / "graficos" / f"{localized}.svg").is_file()
+            if own and cue.graphic != localized:
+                report.errors.append(
+                    f"{paths.script}/{cue.id}: usa graficos/{localized}.svg, la versión del idioma."
+                )
+
+
 def validate(
     root: Path = PITCH_ROOT,
     *,
     gold_dir: Path | None = None,
     reference: Path | None = None,
+    lang: str = "es",
 ) -> ValidationReport:
-    """Valida guion, registro de planos y ficha de la imagen (contracts/pitch-cli.md)."""
+    """Valida guion, registro de planos y ficha de la imagen (contracts/pitch-cli.md).
+
+    Con ``lang="en"`` valida además el guion en inglés contra el español: los planos son los
+    mismos, así que el registro se revisa siempre con el guion en español (spec 039).
+    """
     report = ValidationReport()
     script = load_script(root)
-    _validate_script(root, script, gold_dir or default_gold_dir(), report)
+    gold = gold_dir or default_gold_dir()
+    _validate_script(root, script, gold, report)
+    if lang != "es":
+        try:
+            translated = load_script(root, lang)
+        except PitchError as exc:
+            report.errors.append(str(exc))
+        else:
+            extra = ValidationReport()
+            _validate_script(root, translated, gold, extra, lang)
+            report.errors += [f"[{lang}] {error}" for error in extra.errors]
+            report.unsupported_numbers += extra.unsupported_numbers
+            _validate_parity(root, script, translated, lang_paths(lang), report)
     try:
         _validate_register(root, script, load_register(root), report)
     except PitchError as exc:
@@ -571,8 +720,10 @@ def validate(
     return report
 
 
-def _require_valid(root: Path, gold_dir: Path | None, reference: Path | None) -> None:
-    report = validate(root, gold_dir=gold_dir, reference=reference)
+def _require_valid(
+    root: Path, gold_dir: Path | None, reference: Path | None, lang: str = "es"
+) -> None:
+    report = validate(root, gold_dir=gold_dir, reference=reference, lang=lang)
     if not report.ok:
         raise PitchError("La validación del pitch falla: " + " ".join(report.errors))
 
@@ -1097,12 +1248,12 @@ def calibrate(
 # --------------------------------------------------------------------------- narración
 
 
-def _narration_path(root: Path, index: int) -> Path:
-    return root / "narracion" / f"bloque-{index:02d}.wav"
+def _narration_path(root: Path, index: int, lang: str = "es") -> Path:
+    return root / lang_paths(lang).narration / f"bloque-{index:02d}.wav"
 
 
-def narration_paths(root: Path, script: PitchScript) -> list[Path]:
-    return [_narration_path(root, i) for i in range(1, len(script.blocks) + 1)]
+def narration_paths(root: Path, script: PitchScript, lang: str = "es") -> list[Path]:
+    return [_narration_path(root, i, lang) for i in range(1, len(script.blocks) + 1)]
 
 
 def narrate(
@@ -1111,25 +1262,30 @@ def narrate(
     engine: VoiceEngine | None = None,
     block: str | None = None,
     voice: str | None = None,
+    lang: str = "es",
 ) -> list[dict[str, Any]]:
-    """Narración por bloque (Phonon, spec 016). Falla si el total pasa de ``max_seconds`` (R4)."""
+    """Narración por bloque (Phonon, spec 016). Falla si el total pasa de ``max_seconds`` (R4).
+
+    Con ``lang="en"`` usa el modelo y la voz en inglés de ``config/voice.toml`` (Harper).
+    """
     from .voice.audio import to_wav_bytes
     from .voice.text import clean_for_speech
 
     if engine is None:
+        from .voice.config import load_voice_config
         from .voice.engine import VoiceService
 
-        engine = VoiceService()
-    script = load_script(root)
+        engine = VoiceService(load_voice_config().for_language(lang))
+    script = load_script(root, lang)
     synthesized: dict[int, tuple[Any, float]] = {}
     lengths: dict[str, float] = {}
     for index, item in enumerate(script.blocks, start=1):
         if block and item.id != block:
-            path = _narration_path(root, index)
+            path = _narration_path(root, index, lang)
             if path.is_file():
                 lengths[item.id] = pitch_sync.wav_seconds(path)
             continue
-        result = engine.synthesize(clean_for_speech(item.narration), voice)
+        result = engine.synthesize(clean_for_speech(script.spoken(item)), voice)
         seconds = len(result.samples) / float(result.sample_rate)
         synthesized[index] = (result, seconds)
         lengths[item.id] = seconds
@@ -1143,7 +1299,7 @@ def narrate(
         )
     results = []
     for index, (result, seconds) in synthesized.items():
-        target = _narration_path(root, index)
+        target = _narration_path(root, index, lang)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(to_wav_bytes(result.samples, result.sample_rate))
         item = script.blocks[index - 1]
@@ -1152,17 +1308,22 @@ def narrate(
 
 
 def align(
-    root: Path = PITCH_ROOT, *, transcriber: pitch_sync.Transcriber | None = None
+    root: Path = PITCH_ROOT,
+    *,
+    transcriber: pitch_sync.Transcriber | None = None,
+    lang: str = "es",
 ) -> dict[str, Any]:
     """``pml pitch align``: tiempos de palabras y momentos en ``sincronia.json`` (R3)."""
-    script = load_script(root)
+    script = load_script(root, lang)
     try:
         return pitch_sync.align(
             root,
             script,
-            narration_paths(root, script),
+            narration_paths(root, script, lang),
             pause_s=script.pause_s,
             transcriber=transcriber,
+            language=lang,
+            name=lang_paths(lang).sync,
         )
     except pitch_sync.SyncError as exc:
         raise PitchError(str(exc)) from None
@@ -1234,6 +1395,11 @@ def render_captions(script: PitchScript, durations: Sequence[float]) -> str:
 
 def render_transcript(script: PitchScript) -> str:
     body = "\n\n".join(block.narration for block in script.blocks)
+    if script.language == "en":
+        return (
+            "# Valer-IA pitch video transcript\n\n"
+            f"*Script {script.version}. {DISCLAIMER_EN}.*\n\n{body}\n"
+        )
     return (
         "# Transcripción del video pitch de Valer-IA\n\n"
         f"*Guion {script.version}. {DISCLAIMER}.*\n\n{body}\n"
@@ -1264,8 +1430,59 @@ def render_web_data(script: PitchScript) -> str:
     )
 
 
-def write_web_data(root: Path = PITCH_ROOT, target: Path = WEB_DATA) -> Path:
-    target.write_text(render_web_data(load_script(root)), encoding="utf-8", newline="\n")
+def _web_version(script: PitchScript, paths: LangPaths) -> str:
+    items = "".join(
+        f"      {{ id: {json.dumps(b.id)}, "
+        f"text: {json.dumps(b.narration, ensure_ascii=False)} }},\n"
+        for b in script.blocks
+    )
+    disclaimer = json.dumps(DISCLAIMERS[paths.lang], ensure_ascii=False)
+    return (
+        f"  {paths.lang}: {{\n"
+        f'    src: "/media/{paths.video}",\n'
+        f'    poster: "/media/{paths.poster}",\n'
+        f'    captions: "/media/{paths.captions}",\n'
+        f"    disclaimer: {disclaimer},\n"
+        f"    version: {json.dumps(script.version)},\n"
+        f"    transcript: [\n{items}    ],\n"
+        "  },\n"
+    )
+
+
+def render_web_versions(scripts: Mapping[str, PitchScript]) -> str:
+    """Spec 039: el bloque ``PITCH_VERSIONS`` con cada idioma publicado (siempre el español)."""
+    body = "".join(_web_version(scripts[lang], lang_paths(lang)) for lang in scripts)
+    return (
+        "\nexport type PitchVersion = {\n"
+        "  src: string;\n  poster: string;\n  captions: string;\n  disclaimer: string;\n"
+        "  version: string;\n  transcript: { id: string; text: string }[];\n};\n\n"
+        "/** Versiones publicadas por idioma (spec 039); si falta una, la web usa la española. */\n"
+        "export const PITCH_VERSIONS: { es: PitchVersion; en?: PitchVersion } = {\n"
+        f"{body}}};\n"
+    )
+
+
+def published_languages(root: Path = PITCH_ROOT, media_dir: Path = MEDIA_DIR) -> list[str]:
+    """El español siempre; otro idioma, cuando su guion existe y su video ya está publicado."""
+    found = ["es"]
+    for lang in LANGUAGES[1:]:
+        paths = lang_paths(lang)
+        if (root / paths.script).is_file() and (media_dir / paths.video).is_file():
+            found.append(lang)
+    return found
+
+
+def write_web_data(
+    root: Path = PITCH_ROOT,
+    target: Path = WEB_DATA,
+    *,
+    languages: Sequence[str] | None = None,
+    media_dir: Path = MEDIA_DIR,
+) -> Path:
+    langs = list(languages) if languages is not None else published_languages(root, media_dir)
+    scripts = {lang: load_script(root, lang) for lang in ["es", *(x for x in langs if x != "es")]}
+    text = render_web_data(scripts["es"]) + render_web_versions(scripts)
+    target.write_text(text, encoding="utf-8", newline="\n")
     return target
 
 
@@ -1369,29 +1586,33 @@ def assemble(
     reference: Path | None = None,
     preset: str = "medium",
     limits: tuple[float, float] | None = None,
+    lang: str = "es",
 ) -> dict[str, Any]:
-    """Monta el borrador con ffmpeg: planos reajustados, narración y gráficos (contrato v2)."""
+    """Monta el borrador con ffmpeg: planos reajustados, narración y gráficos (contrato v2).
+
+    Con ``lang="en"`` usa los mismos planos y ``look`` de ``escenas.json`` con la narración, la
+    sincronía y las tarjetas en inglés; deja el borrador en ``borrador/en/`` (spec 039).
+    """
     from .pitch_graphics import overlay_graph
 
-    _require_valid(root, gold_dir, reference)
-    script = load_script(root)
+    paths = lang_paths(lang)
+    _require_valid(root, gold_dir, reference, lang)
+    script = load_script(root, lang)
     register = load_register(root)
     pending = [s["id"] for _, s in iter_shots(register) if s.get("status") != "aprobada"]
     if pending:
         raise PitchError("Solo se montan planos aprobados; faltan: " + ", ".join(pending) + ".")
-    voices = narration_paths(root, script)
+    voices = narration_paths(root, script, lang)
     missing = [str(v) for v in voices if not v.is_file()]
     if missing:
         raise PitchError("Falta la narración (pml pitch narrate): " + ", ".join(missing))
     try:
-        sync = pitch_sync.load_sync(root)
+        sync = pitch_sync.load_sync(root, paths.sync)
     except pitch_sync.SyncError as exc:
         raise PitchError(str(exc)) from None
     stale = pitch_sync.stale_reasons(sync, script, voices)
     if stale:
-        raise PitchError(
-            "sincronia.json está desactualizada (pml pitch align): " + "; ".join(stale)
-        )
+        raise PitchError(f"{paths.sync} está desactualizada (pml pitch align): " + "; ".join(stale))
 
     def clip_path(shot: Mapping[str, Any]) -> Path:
         clip = _resolve(root, shot.get("clip"))
@@ -1414,7 +1635,7 @@ def assemble(
     if total > script.max_seconds:
         raise PitchError(f"El montaje dura {total} s y el guion admite {script.max_seconds} s.")
 
-    output = (output or root / DRAFT_DIR / VIDEO_NAME).resolve()
+    output = (output or root / paths.draft / paths.video).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     segments = [seg for span in timeline.scenes for seg in span.segments]
     parts: list[str] = []
@@ -1483,12 +1704,13 @@ def assemble(
     ]
     _run(command)
     durations = [span.length for span in timeline.scenes]
-    captions = output.with_name(CAPTIONS_NAME)
+    captions = output.with_name(paths.captions)
     captions.write_text(render_captions(script, durations), encoding="utf-8", newline="\n")
-    poster = output.with_name(POSTER_NAME)
+    poster = output.with_name(paths.poster)
     _run([_tool("ffmpeg"), "-y", "-ss", "1", "-i", str(output), "-frames:v", "1", str(poster)])
     montage = {
         "script_version": script.version,
+        "language": lang,
         "seconds": total,
         "scenes": [
             {
@@ -1537,6 +1759,7 @@ def check(
     script: PitchScript | None = None,
     max_seconds: float = MAX_SECONDS,
     max_megabytes: float = MAX_MEGABYTES,
+    lang: str = "es",
 ) -> dict[str, Any]:
     """Comprueba el video (SC-001) y, con el montaje, pausas y momentos (SC-002, SC-003)."""
     info = ffprobe(video)
@@ -1544,7 +1767,7 @@ def check(
     streams = info.get("streams", [])
     video_stream = next((s for s in streams if s.get("codec_type") == "video"), {})
     size_mb = video.stat().st_size / (1024 * 1024)
-    captions = vtt if vtt is not None else video.with_name(CAPTIONS_NAME)
+    captions = vtt if vtt is not None else video.with_name(lang_paths(lang).captions)
     caption_end = _vtt_end(captions) if captions.is_file() else 0.0
     size = (video_stream.get("width"), video_stream.get("height"))
     checks: dict[str, dict[str, Any]] = {
@@ -1589,34 +1812,36 @@ def publish(
     web_data: Path = WEB_DATA,
     gold_dir: Path | None = None,
     reference: Path | None = None,
+    lang: str = "es",
 ) -> dict[str, Any]:
     """Copia el borrador aprobado y validado a la web (FR-022). No hace commit."""
-    _require_valid(root, gold_dir, reference)
+    paths = lang_paths(lang)
+    _require_valid(root, gold_dir, reference, lang)
     register = load_register(root)
     pending = [s["id"] for _, s in iter_shots(register) if s.get("status") != "aprobada"]
     if pending:
         raise PitchError("No se publica con planos sin aprobar: " + ", ".join(pending) + ".")
-    draft = root / DRAFT_DIR
-    video = draft / VIDEO_NAME
+    draft = root / paths.draft
+    video = draft / paths.video
     montage_path = draft / MONTAGE_NAME
     if not video.is_file() or not montage_path.is_file():
         raise PitchError("Falta el borrador: corre pml pitch assemble.")
-    script = load_script(root)
+    script = load_script(root, lang)
     montage = json.loads(montage_path.read_text(encoding="utf-8"))
     if montage.get("script_version") != script.version:
         raise PitchError("El borrador es de otra versión del guion: vuelve a montarlo.")
-    report = check(video, montage=montage, script=script)
+    report = check(video, montage=montage, script=script, lang=lang)
     if not report["ok"]:
         failed = [name for name, item in report["checks"].items() if not item["ok"]]
         raise PitchError("El borrador no pasa el chequeo: " + ", ".join(failed) + ".")
     media_dir.mkdir(parents=True, exist_ok=True)
     published = []
-    for name in (VIDEO_NAME, CAPTIONS_NAME, POSTER_NAME):
+    for name in (paths.video, paths.captions, paths.poster):
         shutil.copyfile(draft / name, media_dir / name)
         published.append(str(media_dir / name))
-    transcript = root / "transcripcion.md"
+    transcript = root / paths.transcript
     transcript.write_text(render_transcript(script), encoding="utf-8", newline="\n")
-    write_web_data(root, web_data)
+    write_web_data(root, web_data, media_dir=media_dir)
     old = sorted(_relative(root, p) for p in (root / "escenas").glob("escena-*.mp4"))
     return {
         "published": published,

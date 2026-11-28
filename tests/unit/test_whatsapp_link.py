@@ -145,3 +145,17 @@ def test_no_colombian_mobile_number_in_versioned_sources() -> None:
             if MOBILE_CO.search(path.read_text(encoding="utf-8", errors="ignore")):
                 hits.append(str(path.relative_to(root)))
     assert hits == []
+
+
+# --------------------------------------------------------------------------- spec 039: idioma
+
+
+def test_english_greeting_in_the_links(tmp_path: Path) -> None:
+    link = wl.build_link(_env(tmp_path, FAKE_NUMBER), language="en")
+    assert link.message == "Hi, Valer-IA"
+    assert link.web_url is not None and link.web_url.endswith("text=Hi%2C%20Valer-IA")
+    assert link.app_url is not None and link.app_url.endswith("text=Hi%2C%20Valer-IA")
+
+
+def test_unknown_language_falls_back_to_spanish(tmp_path: Path) -> None:
+    assert wl.build_link(_env(tmp_path, FAKE_NUMBER), language="fr").message == "Hola, Valer-IA"

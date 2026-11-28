@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { setLanguage } from "../i18n";
 import * as planningApi from "../lib/planning";
 import { resetPlatform, usePlatform } from "../lib/platform";
 import { Planning } from "../pages/Planning";
@@ -66,5 +67,38 @@ describe("Planning (spec 026, T030; spec 027)", () => {
     const probe = screen.getByTestId("probe").textContent ?? "";
     expect(probe.startsWith("planificador|Explica el plan recomendado")).toBe(true);
     expect(probe).toContain(plan.plan_id);
+  });
+
+  it("en inglés traduce la consola, formatea las cifras en en-US y mantiene el aviso sintético", async () => {
+    vi.spyOn(planningApi, "getState").mockResolvedValue(snapshot);
+    vi.spyOn(planningApi, "postPlan").mockResolvedValue(plan);
+    const postCompare = vi.spyOn(planningApi, "postCompare").mockResolvedValue(comparison);
+    act(() => setLanguage("en"));
+    render(
+      <>
+        <Planning />
+        <Probe />
+      </>,
+    );
+    expect(await screen.findByTestId("cane-flow")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Production planning" })).toBeInTheDocument();
+    expect(screen.getByText("Synthetic demo data", { selector: ".synthetic-tag" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recommended plan" })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: /Available sugarcane/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Commitment ledger" })).toBeInTheDocument();
+    // Mismo valor, formato en-US: 54.140 t en español se escribe 54,140 t.
+    expect(screen.getByText("54,140 t")).toBeInTheDocument();
+    expect(screen.getByText("COP 6,254 million")).toBeInTheDocument();
+    const figure = screen.getByRole("img", { name: /Sugarcane split, week 2026-W48/ });
+    expect(figure.querySelector("desc")?.textContent).toContain("39,513 t");
+
+    await userEvent.click(screen.getByRole("button", { name: "Compare with the base plan" }));
+    expect(postCompare).toHaveBeenCalled();
+    expect(await screen.findByRole("heading", { name: "Compared with the base plan" })).toBeInTheDocument();
+    expect(screen.getByText("−4.1 points to sugar")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Explain with the agent" }));
+    const probe = screen.getByTestId("probe").textContent ?? "";
+    expect(probe.startsWith("planificador|Explain the recommended plan for this scenario:")).toBe(true);
   });
 });

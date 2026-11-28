@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { setLanguage } from "../i18n";
 import * as evidenceApi from "../lib/evidence";
 import { Evidence } from "../pages/Evidence";
 
@@ -113,5 +114,21 @@ describe("Evidence (spec 026, T056)", () => {
     expect(await screen.findByText("parcial")).toBeInTheDocument();
     expect(screen.getByText("Variabilidad del modelo.")).toBeInTheDocument();
     expect(screen.getByText(/Haz una pregunta en el agente/)).toBeInTheDocument();
+  });
+
+  it("se muestra en inglés al cambiar de idioma (spec 039)", async () => {
+    mockApis();
+    render(<Evidence />);
+    act(() => setLanguage("en"));
+    expect(screen.getByRole("heading", { level: 1, name: "Technical evidence" })).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: "Agent tool catalog" });
+    expect(within(table).getByRole("columnheader", { name: "Tool" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Degraded mode" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Target" })).toBeInTheDocument();
+    expect(await screen.findByText("partial")).toBeInTheDocument();
+    const tabs = within(screen.getByRole("tablist", { name: "Assistant tasks" })).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.firstChild?.textContent)).toEqual(["Q&A", "Summary", "FAQ", "Conversation"]);
+    expect(screen.getByText(/Ask the agent a question/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Q&A, summary, and FAQ" })).toBeInTheDocument();
   });
 });

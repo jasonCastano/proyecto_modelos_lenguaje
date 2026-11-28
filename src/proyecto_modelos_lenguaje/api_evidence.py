@@ -30,6 +30,7 @@ from .api_models import (
     TurnTraceModel,
 )
 from .config import PROJECT_ROOT
+from .i18n import resolve_language, text
 
 router = APIRouter(prefix="/api/v1/evidence", tags=["evidencia v1"])
 
@@ -44,6 +45,7 @@ SERVICE_LABELS = {
     "voice": "Voz del agente",
     "stt": "Dictado",
 }
+# Las claves del inglés son ``evidence.service.<id>.label`` (config/i18n/server.en.toml).
 
 
 # --------------------------------------------------------------------------- herramientas
@@ -60,12 +62,19 @@ def profiles_for(name: str) -> list[str]:
     )
 
 
+def tool_description(name: str, description: str, lang: str | None) -> str:
+    """Descripción visible de una herramienta. La del catálogo también es prompt del modelo, así
+    que no se toca: el inglés sale solo en la respuesta, con la clave ``tool.<nombre>.description``.
+    """
+    return text(f"tool.{name}.description", lang, description)
+
+
 @router.get("/tools", response_model=ToolCatalogEvidence)
-def tools() -> ToolCatalogEvidence:
+def tools(lang: str | None = None) -> ToolCatalogEvidence:
     rows = [
         ToolEvidence(
             name=spec.name,
-            description=spec.description,
+            description=tool_description(spec.name, spec.description, lang),
             kind=spec.kind,
             requires_approval=spec.requires_approval,
             routes=sorted(spec.routes),
@@ -91,7 +100,7 @@ def _redact(value: Any) -> Any:
 
 
 @router.get("/traces/{thread_id}", response_model=TurnTraceModel)
-def trace(thread_id: str, turn: int | None = None) -> TurnTraceModel:
+def trace(thread_id: str, turn: int | None = None, lang: str | None = None) -> TurnTraceModel:
     from .agent.service import ChatError
     from .api import _chat_service
 
@@ -101,8 +110,12 @@ def trace(thread_id: str, turn: int | None = None) -> TurnTraceModel:
         if exc.code == "thread_not_found":
             raise ApiV1Error(
                 "thread_not_found",
-                "No existe esa conversación. Haz una pregunta en el agente y vuelve a abrir "
-                "la traza.",
+                text(
+                    "errors.evidence.thread_not_found",
+                    lang,
+                    "No existe esa conversación. Haz una pregunta en el agente y vuelve a abrir "
+                    "la traza.",
+                ),
                 status_code=404,
             ) from exc
         raise
@@ -110,14 +123,23 @@ def trace(thread_id: str, turn: int | None = None) -> TurnTraceModel:
     if not turns:
         raise ApiV1Error(
             "thread_not_found",
-            "Esa conversación todavía no tiene turnos. Haz una pregunta en el agente.",
+            text(
+                "errors.evidence.thread_without_turns",
+                lang,
+                "Esa conversación todavía no tiene turnos. Haz una pregunta en el agente.",
+            ),
             status_code=404,
         )
     index = len(turns) if turn is None else turn
     if index < 1 or index > len(turns):
         raise ApiV1Error(
             "turn_not_found",
-            f"Esa conversación tiene {len(turns)} turnos; elige uno entre 1 y {len(turns)}.",
+            text(
+                "errors.evidence.turn_not_found",
+                lang,
+                "Esa conversación tiene {count} turnos; elige uno entre 1 y {count}.",
+                count=len(turns),
+            ),
             status_code=404,
         )
     data = turns[index - 1]
@@ -142,8 +164,36 @@ def trace(thread_id: str, turn: int | None = None) -> TurnTraceModel:
 # --------------------------------------------------------------------------- servicios
 
 
-def _status(status: str, reason: str, action: str = "") -> dict[str, str]:
-    return {"status": status, "reason": reason, "action": action}
+def _status(
+    status: str,
+    reason: str,
+    action: str = "",
+    *,
+    key: str = "",
+    **values: object,
+) -> dict[str, Any]:
+    """Resultado de una comprobación. ``reason`` y ``action`` son plantillas en español; ``key``
+    (``evidence.<servicio>.<caso>``) apunta a ``<key>.reason`` y ``<key>.action`` en inglés."""
+    return {
+        "status": status,
+        "reason": reason.format(**values) if values else reason,
+        "action": action,
+        "key": key,
+        "values": values,
+    }
+
+
+def _localized(result: dict[str, Any], lang: str) -> tuple[str, str]:
+    """Razón y acción en el idioma pedido; sin clave (o en español) quedan como vienen."""
+    reason, action = str(result["reason"]), str(result.get("action") or "")
+    key = result.get("key")
+    if lang != "en" or not key:
+        return reason, action
+    values = result.get("values") or {}
+    reason = text(f"{key}.reason", lang, reason, **values)
+    if action:
+        action = text(f"{key}.action", lang, action)
+    return reason, action
 
 
 def check_model() -> dict[str, str]:
@@ -155,8 +205,11 @@ def check_model() -> dict[str, str]:
             "down",
             "Falta la clave del modelo; la plataforma funciona en modo demostración.",
             "Define DEEPSEEK_API_KEY en el .env del servidor.",
+            key="evidence.model.missing_key",
         )
-    return _status("up", f"Clave configurada; modelo {config.model}.")
+    return _status(
+        "up", "Clave configurada; modelo {model}.", key="evidence.model.ok", model=config.model
+    )
 
 
 def check_qdrant() -> dict[str, str]:
@@ -164,12 +217,14 @@ def check_qdrant() -> dict[str, str]:
 
     url = os.environ.get("QDRANT_URL", "").strip()
     if _retriever_ok():
+        key = "evidence.qdrant.server" if url else "evidence.qdrant.embedded"
         where = "servidor" if url else "embebido"
-        return _status("up", f"Índice vectorial disponible (modo {where}).")
+        return _status("up", f"Índice vectorial disponible (modo {where}).", key=key)
     return _status(
         "down",
         "El índice vectorial no responde; la búsqueda usa el respaldo léxico.",
         "Ejecuta make qdrant-up o revisa QDRANT_URL.",
+        key="evidence.qdrant.down",
     )
 
 
@@ -188,18 +243,25 @@ def check_whatsapp() -> dict[str, str]:
             "unknown",
             "No hay mensajes de WhatsApp registrados en este servidor.",
             "Escribe al número del proyecto y vuelve a revisar.",
+            key="evidence.whatsapp.unknown",
         )
     errors = int(stats.get("errors_1h") or 0)
     messages = int(stats.get("messages_1h") or 0)
     if errors and errors >= messages:
         return _status(
             "degraded",
-            f"{errors} errores en {messages} mensajes de la última hora.",
+            "{errors} errores en {messages} mensajes de la última hora.",
             "Revisa logs/channels.jsonl en el directorio de estado.",
+            key="evidence.whatsapp.degraded",
+            errors=errors,
+            messages=messages,
         )
     return _status(
         "up",
-        f"{messages} mensajes en la última hora; p90 {stats.get('p90_latency_ms', 0)} ms.",
+        "{messages} mensajes en la última hora; p90 {p90} ms.",
+        key="evidence.whatsapp.up",
+        messages=messages,
+        p90=stats.get("p90_latency_ms", 0),
     )
 
 
@@ -214,14 +276,18 @@ def check_gateway() -> dict[str, str]:
             "unknown",
             "El puente no ha entregado turnos en este servidor.",
             "Ejecuta openclaw gateway status en el PC servidor.",
+            key="evidence.gateway.unknown",
         )
     age = datetime.now(UTC) - datetime.fromisoformat(last)
     if age <= GATEWAY_WINDOW:
-        return _status("up", "El puente entregó turnos en los últimos 10 minutos.")
+        return _status(
+            "up", "El puente entregó turnos en los últimos 10 minutos.", key="evidence.gateway.up"
+        )
     return _status(
         "down",
         "Sin turnos del puente en 10 minutos.",
         "Ejecuta openclaw gateway status en el PC servidor.",
+        key="evidence.gateway.down",
     )
 
 
@@ -229,11 +295,12 @@ def check_voice() -> dict[str, str]:
     from .api import _voice_available
 
     if _voice_available():
-        return _status("up", "La voz en español está lista.")
+        return _status("up", "La voz en español está lista.", key="evidence.voice.up")
     return _status(
         "down",
         "La voz no está disponible; el chat sigue por texto.",
         "Ejecuta uv run python -m proyecto_modelos_lenguaje.voice --check.",
+        key="evidence.voice.down",
     )
 
 
@@ -241,11 +308,12 @@ def check_stt() -> dict[str, str]:
     from .api import _stt_available
 
     if _stt_available():
-        return _status("up", "El dictado está listo.")
+        return _status("up", "El dictado está listo.", key="evidence.stt.up")
     return _status(
         "down",
         "El dictado no está disponible; se puede escribir.",
         "Revisa el modelo de dictado local (spec 023).",
+        key="evidence.stt.down",
     )
 
 
@@ -259,44 +327,77 @@ CHECKS: dict[str, Callable[[], dict[str, str]]] = {
 }
 
 
-async def _run_check(service_id: str) -> ServiceStatusModel:
+async def _run_check(service_id: str, lang: str = "es") -> ServiceStatusModel:
     check = CHECKS[service_id]
     try:
         result = await asyncio.wait_for(run_in_threadpool(check), timeout=CHECK_TIMEOUT)
     except TimeoutError:
         result = _status(
             "unknown",
-            f"No respondió a tiempo ({CHECK_TIMEOUT:g} s).",
+            "No respondió a tiempo ({seconds} s).",
             "Vuelve a revisar en un momento.",
+            key="evidence.check.timeout",
+            seconds=f"{CHECK_TIMEOUT:g}",
         )
     except Exception:
-        result = _status("unknown", "No se pudo comprobar.", "Revisa los logs del servidor.")
+        result = _status(
+            "unknown",
+            "No se pudo comprobar.",
+            "Revisa los logs del servidor.",
+            key="evidence.check.failed",
+        )
+    reason, action = _localized(result, lang)
     return ServiceStatusModel(
         id=service_id,  # type: ignore[arg-type]
-        label=SERVICE_LABELS[service_id],
+        label=text(f"evidence.service.{service_id}.label", lang, SERVICE_LABELS[service_id]),
         status=result["status"],  # type: ignore[arg-type]
-        reason=redact_pii(result["reason"]),
-        action=result.get("action", ""),
+        reason=redact_pii(reason),
+        action=action,
     )
 
 
 @router.get("/services", response_model=ServicesEvidence)
-async def services() -> ServicesEvidence:
-    rows = await asyncio.gather(*(_run_check(service_id) for service_id in CHECKS))
+async def services(lang: str | None = None) -> ServicesEvidence:
+    language = resolve_language(lang)
+    rows = await asyncio.gather(*(_run_check(service_id, language) for service_id in CHECKS))
     return ServicesEvidence(checked_at=datetime.now(UTC).isoformat(), services=list(rows))
 
 
 # --------------------------------------------------------------------------- evaluaciones
 
 
+EVALUATION_TEXT_FIELDS = ("name", "value", "target", "note")
+
+
+def _localized_evaluation(row: dict[str, Any], lang: str | None) -> dict[str, Any]:
+    """Textos visibles de una evaluación (``evidence.evaluation.<id>.<campo>``); el id, la fecha,
+    ``meets`` y el informe no cambian. Las cifras van dentro del texto y se copian iguales."""
+    if resolve_language(lang) != "en":
+        return row
+    localized = dict(row)
+    for field in EVALUATION_TEXT_FIELDS:
+        if row.get(field):
+            localized[field] = text(
+                f"evidence.evaluation.{row.get('id')}.{field}", lang, str(row[field])
+            )
+    return localized
+
+
 @router.get("/evaluations", response_model=list[PublishedEvaluationModel])
-def evaluations() -> list[PublishedEvaluationModel]:
+def evaluations(lang: str | None = None) -> list[PublishedEvaluationModel]:
     try:
         payload = tomllib.loads(EVALUATIONS_FILE.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError) as exc:
         raise ApiV1Error(
             "evaluations_unavailable",
-            "No se pudo leer config/evaluations.toml.",
+            text(
+                "errors.evidence.evaluations_unavailable",
+                lang,
+                "No se pudo leer config/evaluations.toml.",
+            ),
             status_code=503,
         ) from exc
-    return [PublishedEvaluationModel(**row) for row in payload.get("evaluation", [])]
+    return [
+        PublishedEvaluationModel(**_localized_evaluation(row, lang))
+        for row in payload.get("evaluation", [])
+    ]

@@ -36,6 +36,7 @@ vi.mock("../lib/chat", () => ({
 
 const { Agent } = await import("../pages/Agent");
 const platform = await import("../lib/platform");
+const { setLanguage } = await import("../i18n");
 
 const turn = {
   turn_id: 1,
@@ -143,5 +144,21 @@ describe("Agent (spec 026, T043)", () => {
     render(<Agent mode="demo" />);
     await screen.findAllByRole("radio");
     expect(latest.props?.outbox ?? null).toBeNull();
+  });
+
+  it("en inglés muestra el título, los perfiles y las sugerencias en inglés (spec 039)", async () => {
+    render(<Agent mode="demo" />);
+    await screen.findAllByRole("radio");
+    act(() => setLanguage("en"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Talk to Valer-IA");
+    expect(screen.getByRole("radiogroup", { name: "Profile the agent uses to help you" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: /B2B customer/ }));
+    expect(screen.getByRole("radio", { name: /You buy for your company/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("profile-notice")).toHaveTextContent("Helping you as: B2B customer.");
+    expect(screen.getByRole("heading", { name: "Questions to get started: B2B customer" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I want a quote for refined sugar." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sources for this answer" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What the agent remembers" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sources and memory" })).toBeInTheDocument();
   });
 });

@@ -14,7 +14,23 @@ import {
   type WhatsAppLink,
 } from "./types";
 
+import { getLanguage, messagesFor } from "../i18n";
+
 const API_BASE = "/api";
+
+/**
+ * Spec 039: con la web en inglés, cada llamada pide el inglés (`?lang=en`); en español no se envía nada y el
+ * servidor responde como siempre (también detecta el idioma del mensaje en el chat).
+ */
+export function withApiLanguage(path: string): string {
+  if (getLanguage() !== "en") return path;
+  return `${path}${path.includes("?") ? "&" : "?"}lang=en`;
+}
+
+/** Spec 039: el idioma en el cuerpo de las peticiones POST que lo aceptan; vacío en español. */
+export function languageField(): { language?: "en" } {
+  return getLanguage() === "en" ? { language: "en" } : {};
+}
 
 function asNumber(value: unknown, fallback = 0): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -59,15 +75,14 @@ function normalizeAnswer(payload: CitedAnswer): CitedAnswer {
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(`${API_BASE}${withApiLanguage(path)}`, {
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
       ...init,
     });
   } catch (error) {
     throw new ApiClientError({
       code: "network_error",
-      message:
-        "No se pudo conectar con el servicio. Revisa la conexión y vuelve a intentar.",
+      message: messagesFor().shell.apiNetwork,
       retryable: true,
       action: "reintentar",
     });
@@ -94,8 +109,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       code: "http_error",
       message:
         response.status === 404
-          ? "El servicio no encontró esa ruta."
-          : "El servicio devolvió un error controlado.",
+          ? messagesFor().shell.apiNotFound
+          : messagesFor().shell.apiControlled,
       retryable: response.status >= 500,
       action: response.status >= 500 ? "reintentar" : "revisar",
     });
@@ -110,7 +125,7 @@ export function ask(
 ): Promise<CitedAnswer> {
   return request<CitedAnswer>("/ask", {
     method: "POST",
-    body: JSON.stringify({ question, mode }),
+    body: JSON.stringify({ question, mode, ...languageField() }),
     signal,
   }).then(normalizeAnswer);
 }
@@ -122,7 +137,7 @@ export function summarize(
 ): Promise<CitedAnswer> {
   return request<CitedAnswer>("/summary", {
     method: "POST",
-    body: JSON.stringify({ pack, mode }),
+    body: JSON.stringify({ pack, mode, ...languageField() }),
     signal,
   });
 }
@@ -134,7 +149,7 @@ export function generateFaq(
 ): Promise<FaqResponse> {
   return request<FaqResponse>("/faq", {
     method: "POST",
-    body: JSON.stringify({ limit, mode }),
+    body: JSON.stringify({ limit, mode, ...languageField() }),
     signal,
   });
 }
@@ -159,7 +174,7 @@ export async function fetchWhatsAppLink(): Promise<WhatsAppLink> {
   if (!data || typeof data !== "object" || typeof data.available !== "boolean") {
     throw new ApiClientError({
       code: "invalid_response",
-      message: "El servicio no devolvió el enlace de WhatsApp.",
+      message: messagesFor().whatsapp.invalidResponse,
       retryable: true,
       action: "reintentar",
     });

@@ -3,6 +3,7 @@
  * `config/profiles.toml`; los textos dicen qué puede pedir cada público, con consultas de ejemplo.
  */
 import type { ProductKey } from "../components/brand/ProductGlyphs";
+import { getLanguage, type Language } from "../i18n";
 
 export interface AudienceCard {
   key: string;
@@ -83,6 +84,81 @@ export const AUDIENCE_CARDS: AudienceCard[] = [
   },
 ];
 
-export function audienceCard(key: string): AudienceCard {
-  return AUDIENCE_CARDS.find((card) => card.key === key) ?? AUDIENCE_CARDS[0];
+/** Las mismas tarjetas en inglés americano (spec 039); las claves y los glifos no cambian. */
+export const AUDIENCE_CARDS_EN: AudienceCard[] = [
+  {
+    key: "visitante",
+    label: "Visitor",
+    glyph: "cane",
+    forWhom: "You want to learn about Manuelita",
+    canAsk: "What Manuelita does, its businesses, its history and its public figures, with sources.",
+    example: "What does Manuelita produce and in which countries does it operate?",
+    suggestions: [
+      "What does Manuelita produce and in which countries does it operate?",
+      "How much energy does the mill generate from bagasse?",
+      "Summarize the latest sustainability report.",
+    ],
+  },
+  {
+    key: "cliente",
+    label: "B2B customer",
+    glyph: "sugar",
+    forWhom: "You buy for your company",
+    canAsk: "Products, certifications and data sheets; a quote goes to a sales advisor after your “Yes”.",
+    example: "I buy sugar for my company. What certifications do you have?",
+    suggestions: [
+      "I buy sugar for my company. What certifications do you have?",
+      "What types of sugar and alcohol do you offer?",
+      "I want a quote for refined sugar.",
+    ],
+  },
+  {
+    key: "proveedor",
+    label: "Sugarcane supplier",
+    glyph: "cane",
+    forWhom: "You deliver sugarcane to the mill",
+    canAsk: "Supplier programs and published good practices; it doesn't replace field support.",
+    example: "I'm a sugarcane supplier. What support programs do you have?",
+    suggestions: [
+      "I'm a sugarcane supplier. What support programs do you have?",
+      "What sustainability practices do you ask of suppliers?",
+      "How is the quality of the sugarcane I deliver measured?",
+    ],
+  },
+  {
+    key: "colaborador",
+    label: "Employee",
+    glyph: "molasses",
+    forWhom: "You work at Manuelita",
+    canAsk: "Ethics, the transparency line, and workplace health and safety, based on public documents.",
+    example: "How do I report a case to the ethics line?",
+    suggestions: [
+      "How do I report a case to the ethics line?",
+      "What does the workplace health and safety policy say?",
+      "What is the business transparency program?",
+    ],
+  },
+  {
+    key: "planificador",
+    label: "Production planner",
+    glyph: "power",
+    forWhom: "You plan the week's production",
+    canAsk: "How sugarcane is split between sugar, ethanol and energy with an optimizer, on synthetic data.",
+    example: "We have 15% less sugarcane this week. How do we meet sugar, ethanol and energy targets?",
+    suggestions: [
+      "We have 15% less sugarcane this week. How do we meet sugar, ethanol and energy targets?",
+      "What happens if the ethanol price goes up 10%?",
+      "Show me the plant status and this week's commitments.",
+    ],
+  },
+];
+
+/** Tarjetas del idioma pedido (por defecto, el activo). */
+export function audienceCards(language: Language = getLanguage()): AudienceCard[] {
+  return language === "en" ? AUDIENCE_CARDS_EN : AUDIENCE_CARDS;
+}
+
+export function audienceCard(key: string, language: Language = getLanguage()): AudienceCard {
+  const cards = audienceCards(language);
+  return cards.find((card) => card.key === key) ?? cards[0];
 }

@@ -31,8 +31,10 @@ def test_fixed_texts_have_an_english_variant_or_are_skipped() -> None:
     conduct = load_conduct()
     assert localized("sensitive_notice", "en") == conduct["sensitive_notice_en"]
     assert localized("remember_offer", "en") == conduct["remember_offer_en"]
-    assert localized("greeting", "en") is None  # sin variante: se omite, no se mezcla
+    # Spec 039: el saludo ya tiene variante en inglés; una clave sin ella sigue devolviendo None.
+    assert localized("greeting", "en") == conduct["greeting_en"]
     assert localized("greeting", "es") == conduct["greeting"]
+    assert localized("off_topic", "en") is None  # sin variante: se omite, no se mezcla
 
 
 SPANISH_ONLY = ("Por tu seguridad", "Ojo:", "Te respondo en español", "Si quieres que te reconozca")

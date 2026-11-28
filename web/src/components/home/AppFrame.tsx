@@ -4,14 +4,13 @@
  * La respuesta usa dos unidades reales del corpus oro (FSSC 22000 y la recertificación Bonsucro), con
  * sus documentos de origen.
  */
+import { useT } from "../../i18n";
 import { Link } from "../../lib/router";
 
-const THREADS = [
-  { title: "Certificaciones del azúcar", profile: "Cliente B2B", active: true },
-  { title: "Programas para proveedores", profile: "Proveedor cañero", active: false },
-  { title: "Línea ética", profile: "Colaborador", active: false },
-  { title: "Plan con 15 % menos caña", profile: "Planificador industrial", active: false },
-];
+// Solo la primera conversación está abierta; los títulos y perfiles vienen del diccionario.
+const ACTIVE_THREAD = 0;
+
+// Títulos y citas de los documentos de origen: no se traducen (spec 039, copy-en.md).
 
 const SOURCES = [
   {
@@ -31,16 +30,17 @@ const SOURCES = [
 ];
 
 export function AppFrame() {
+  const t = useT();
+  const copy = t.home.app;
   return (
     <section aria-labelledby="producto-title" className="site-section app-section" id="producto">
       <div className="wrap">
         <div className="sec-head">
           <h2 className="site-h2" id="producto-title">
-            Respuestas con la fuente de cada dato
+            {copy.title}
           </h2>
           <p className="site-lead">
-            Pregunta por productos, certificaciones o programas para proveedores. Cada cifra llega con
-            la cita del documento del que sale.
+            {copy.lead}
           </p>
         </div>
         <div className="app-frame" role="presentation">
@@ -48,34 +48,32 @@ export function AppFrame() {
             <span />
             <span />
             <span />
-            <p>Valer-IA · Agente</p>
+            <p>{copy.windowTitle}</p>
           </div>
           <div className="app-frame__body">
-            <ul aria-label="Conversaciones" className="app-frame__threads">
-              {THREADS.map((thread) => (
-                <li data-active={thread.active || undefined} key={thread.title}>
+            <ul aria-label={copy.threadsLabel} className="app-frame__threads">
+              {copy.threads.map((thread, index) => (
+                <li data-active={index === ACTIVE_THREAD || undefined} key={thread.title}>
                   <strong>{thread.title}</strong>
                   <span>{thread.profile}</span>
                 </li>
               ))}
             </ul>
             <div className="app-frame__chat">
-              <p className="app-frame__profile">Perfil: Cliente B2B</p>
-              <p className="app-frame__ask">
-                Compro azúcar para mi empresa, ¿qué certificaciones tienen?
-              </p>
+              <p className="app-frame__profile">{t.shell.profile(copy.activeProfile)}</p>
+              <p className="app-frame__ask">{copy.ask}</p>
               <div className="app-frame__answer">
                 <p>
-                  Manuelita Azúcar y Energía está certificada en FSSC 22000, de inocuidad
-                  alimentaria <a href={SOURCES[0].url}>[U1]</a>, y pasó la recertificación de
-                  Bonsucro en enero de 2024, con la versión 5.2 del estándar{" "}
+                  {copy.answerBefore}
+                  <a href={SOURCES[0].url}>[U1]</a>
+                  {copy.answerMiddle}{" "}
                   <a href={SOURCES[1].url}>[U2]</a>.
                 </p>
-                <p className="app-frame__meta">2 fuentes · herramienta: search_documents</p>
+                <p className="app-frame__meta">{copy.meta(SOURCES.length, "search_documents")}</p>
               </div>
             </div>
-            <aside aria-label="Fuentes de la respuesta" className="app-frame__sources">
-              <p className="app-frame__sources-title">Fuentes</p>
+            <aside aria-label={copy.sourcesLabel} className="app-frame__sources">
+              <p className="app-frame__sources-title">{copy.sourcesTitle}</p>
               {SOURCES.map((source) => (
                 <article key={source.tag}>
                   <p className="app-frame__tag">{source.tag}</p>
@@ -88,7 +86,7 @@ export function AppFrame() {
         </div>
         <p className="app-section__go">
           <Link className="text-link" to="/agente">
-            Pregunta tú mismo en la vista del agente
+            {copy.go}
           </Link>
         </p>
       </div>

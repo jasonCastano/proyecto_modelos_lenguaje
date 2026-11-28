@@ -13,6 +13,7 @@ import { PlantStatePanel } from "../components/planning/PlantStatePanel";
 import { ProposalDialog } from "../components/planning/ProposalDialog";
 import { ScenarioForm } from "../components/planning/ScenarioForm";
 import * as planningApi from "../lib/planning";
+import { messagesFor, useT } from "../i18n";
 import { describeScenario } from "../lib/planningFormat";
 import { queueMessage, setAudience } from "../lib/platform";
 import { navigate } from "../lib/router";
@@ -27,10 +28,12 @@ import {
 function message(caught: unknown): string {
   return caught instanceof ApiClientError
     ? caught.apiError.message
-    : "No se pudo calcular el plan. Revisa la conexión y vuelve a intentarlo.";
+    : messagesFor().planning.planError;
 }
 
 export function Planning() {
+  const t = useT();
+  const p = t.planning;
   const [snapshot, setSnapshot] = useState<PlantSnapshot | null>(null);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [scenario, setScenario] = useState<Scenario>({});
@@ -43,7 +46,7 @@ export function Planning() {
     let active = true;
     setAudience("planificador");
     setBusy(true);
-    setStatus("Calculando el plan…");
+    setStatus(messagesFor().planning.computing);
     void (async () => {
       const state = await planningApi.getState();
       if (!active) return;
@@ -51,7 +54,7 @@ export function Planning() {
       const base = await planningApi.postPlan({});
       if (!active) return;
       setPlan(base);
-      setStatus("Plan calculado");
+      setStatus(messagesFor().planning.computed);
     })()
       .catch((caught) => {
         if (active) setError(message(caught));
@@ -65,12 +68,12 @@ export function Planning() {
   async function calculate(next: Scenario) {
     setBusy(true);
     setError(null);
-    setStatus("Calculando el plan…");
+    setStatus(messagesFor().planning.computing);
     try {
       setPlan(await planningApi.postPlan(next));
       setScenario(next);
       setComparison(null);
-      setStatus("Plan calculado");
+      setStatus(messagesFor().planning.computed);
     } catch (caught) {
       setError(message(caught));
       setStatus("");
@@ -82,13 +85,13 @@ export function Planning() {
   async function compare(next: Scenario) {
     setBusy(true);
     setError(null);
-    setStatus("Comparando con el plan base…");
+    setStatus(messagesFor().planning.comparing);
     try {
       const result = await planningApi.postCompare(next);
       setComparison(result);
       setPlan({ ...result.scenario, label: plan?.label, decision_phrase: plan?.decision_phrase });
       setScenario(next);
-      setStatus("Comparación lista");
+      setStatus(messagesFor().planning.comparisonReady);
     } catch (caught) {
       setError(message(caught));
       setStatus("");
@@ -100,21 +103,16 @@ export function Planning() {
   function explain() {
     if (!plan) return;
     setAudience("planificador");
-    queueMessage(
-      `Explica el plan recomendado para este escenario: ${describeScenario(scenario)}. ` +
-        `Usa los datos de la planta de esta semana (plan_id ${plan.plan_id}).`,
-    );
+    queueMessage(p.explainMessage(describeScenario(scenario), plan.plan_id));
     navigate("/agente");
   }
 
   return (
     <div className="planning">
       <header className="area-head">
-        <h1 className="type-display area-head__title">Planificación industrial</h1>
-        <p className="area-head__lead">
-          Cuánta caña va a azúcar, a etanol y a energía esta semana, con los compromisos a la vista.
-        </p>
-        <p className="synthetic-tag">Datos sintéticos de demostración</p>
+        <h1 className="type-display area-head__title">{p.title}</h1>
+        <p className="area-head__lead">{p.lead}</p>
+        <p className="synthetic-tag">{t.shell.syntheticLabel}</p>
       </header>
       <p aria-live="polite" className="visually-hidden">
         {status}
@@ -125,7 +123,7 @@ export function Planning() {
         </p>
       ) : null}
       {!snapshot ? (
-        <p className="loading-line">{busy ? "Calculando el plan…" : "Cargando el estado de la planta…"}</p>
+        <p className="loading-line">{busy ? p.computing : p.loadingState}</p>
       ) : (
         <div className="planning__grid">
           <div className="planning__side">
@@ -142,9 +140,9 @@ export function Planning() {
               <>
                 <section aria-labelledby="flow-heading" className="flow-panel">
                   <h2 className="panel-title" id="flow-heading">
-                    Plan recomendado
+                    {p.recommended}
                   </h2>
-                  {busy ? <p className="loading-line">Calculando el plan…</p> : null}
+                  {busy ? <p className="loading-line">{p.computing}</p> : null}
                   <CaneFlow compareTo={comparison?.base ?? null} plan={plan} />
                 </section>
                 <PlanSummary plan={plan} />
@@ -157,7 +155,7 @@ export function Planning() {
                     onClick={explain}
                     type="button"
                   >
-                    Explicar con el agente
+                    {p.explain}
                   </button>
                   <ProposalDialog
                     create={() => planningApi.createProposal(scenario)}

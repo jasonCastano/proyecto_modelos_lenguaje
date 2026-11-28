@@ -112,7 +112,9 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
-def whisper_transcriber() -> Transcriber:  # pragma: no cover - modelo real (marcador voice)
+def whisper_transcriber(  # pragma: no cover - modelo real (marcador voice)
+    language: str = "es",
+) -> Transcriber:
     """faster-whisper con tiempos por palabra, con el modelo configurado para el dictado."""
     from faster_whisper import WhisperModel
 
@@ -125,7 +127,11 @@ def whisper_transcriber() -> Transcriber:  # pragma: no cover - modelo real (mar
         # Como el dictado, se pasa el audio en memoria (16 kHz mono): la decodificación de archivos
         # de faster-whisper depende de una versión de PyAV que no es la del proyecto.
         segments, _info = model.transcribe(
-            read_wav_16k(path), language="es", word_timestamps=True, beam_size=5, vad_filter=False
+            read_wav_16k(path),
+            language=language,
+            word_timestamps=True,
+            beam_size=5,
+            vad_filter=False,
         )
         return [
             Word(w.word.strip(), float(w.start), float(w.end))
@@ -146,12 +152,17 @@ def align(
     *,
     pause_s: float,
     transcriber: Transcriber | None = None,
+    name: str = SYNC_NAME,
+    language: str = "es",
 ) -> dict[str, Any]:
-    """Ubica cada momento en su narración y escribe ``sincronia.json`` (data-model.md)."""
+    """Ubica cada momento en su narración y escribe ``sincronia.json`` (data-model.md).
+
+    ``name`` es el archivo de la sincronía (``sincronia.en.json`` para el inglés, spec 039).
+    """
     missing_files = [str(p) for p in narration_paths if not p.is_file()]
     if missing_files:
         raise SyncError("Falta la narración (pml pitch narrate): " + ", ".join(missing_files))
-    transcribe = transcriber or whisper_transcriber()
+    transcribe = transcriber or whisper_transcriber(language)
     blocks: dict[str, Any] = {}
     missing: list[str] = []
     start = 0.0
@@ -193,7 +204,7 @@ def align(
             + ", ".join(missing)
             + "."
         )
-    (root / SYNC_NAME).write_text(
+    (root / name).write_text(
         json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     return {
@@ -204,10 +215,10 @@ def align(
     }
 
 
-def load_sync(root: Path) -> dict[str, Any]:
-    path = root / SYNC_NAME
+def load_sync(root: Path, name: str = SYNC_NAME) -> dict[str, Any]:
+    path = root / name
     if not path.is_file():
-        raise SyncError("Falta video/pitch/sincronia.json: corre pml pitch align.")
+        raise SyncError(f"Falta video/pitch/{name}: corre pml pitch align.")
     return json.loads(path.read_text(encoding="utf-8"))
 
 

@@ -1025,7 +1025,7 @@ def _pitch_paths(args: argparse.Namespace) -> dict[str, Any]:
 def cmd_pitch_validate(args: argparse.Namespace) -> int:
     from . import pitch
 
-    report = pitch.validate(Path(args.root), **_pitch_paths(args))
+    report = pitch.validate(Path(args.root), lang=args.lang, **_pitch_paths(args))
     _emit(report.to_dict(), args.json)
     return 0 if report.ok else 1
 
@@ -1116,7 +1116,7 @@ def cmd_pitch_narrate(args: argparse.Namespace) -> int:
     load_dotenv(PROJECT_ROOT / ".env", override=False)  # HF_TOKEN para la voz Phonon
 
     try:
-        result = pitch.narrate(Path(args.root), block=args.block, voice=args.voice)
+        result = pitch.narrate(Path(args.root), block=args.block, voice=args.voice, lang=args.lang)
     except pitch.PitchError as exc:
         return _error(str(exc), 1)
     _emit({"narration": result}, args.json)
@@ -1127,7 +1127,7 @@ def cmd_pitch_align(args: argparse.Namespace) -> int:
     from . import pitch
 
     try:
-        result = pitch.align(Path(args.root))
+        result = pitch.align(Path(args.root), lang=args.lang)
     except pitch.PitchError as exc:
         return _error(str(exc), 2)
     _emit(result, args.json)
@@ -1149,6 +1149,7 @@ def cmd_pitch_assemble(args: argparse.Namespace) -> int:
             Path(args.root),
             Path(args.output) if args.output else None,
             preset=args.preset,
+            lang=args.lang,
             **_pitch_paths(args),
         )
     except pitch.PitchError as exc:
@@ -1168,7 +1169,8 @@ def cmd_pitch_check(args: argparse.Namespace) -> int:
             video,
             Path(args.vtt) if args.vtt else None,
             montage=montage,
-            script=pitch.load_script(Path(args.root)),
+            script=pitch.load_script(Path(args.root), args.lang),
+            lang=args.lang,
         )
     except pitch.PitchError as exc:
         return _error(str(exc), 1)
@@ -1180,7 +1182,7 @@ def cmd_pitch_publish(args: argparse.Namespace) -> int:
     from . import pitch
 
     try:
-        result = pitch.publish(Path(args.root), **_pitch_paths(args))
+        result = pitch.publish(Path(args.root), lang=args.lang, **_pitch_paths(args))
     except pitch.PitchError as exc:
         return _error(str(exc), 1)
     _emit(result, args.json)
@@ -1204,7 +1206,9 @@ def cmd_pitch_poster(args: argparse.Namespace) -> int:
 def cmd_pitch_webdata(args: argparse.Namespace) -> int:
     from . import pitch
 
-    _emit({"web_data": str(pitch.write_web_data(Path(args.root)))}, args.json)
+    languages = None if args.lang == "es" else ["es", args.lang]
+    target = pitch.write_web_data(Path(args.root), languages=languages)
+    _emit({"web_data": str(target)}, args.json)
     return 0
 
 
@@ -1220,6 +1224,9 @@ def _add_pitch_parser(sub: Any) -> None:
         parser.add_argument("--gold", default=None, help="directorio oro (por defecto data/gold)")
         parser.add_argument("--reference", default=None, help="ficha de la imagen de referencia")
         parser.add_argument("--json", action="store_true")
+        parser.add_argument(
+            "--lang", default="es", choices=pitch.LANGUAGES, help="versión del pitch (spec 039)"
+        )
         parser.set_defaults(func=func)
         return parser
 
@@ -1241,7 +1248,7 @@ def _add_pitch_parser(sub: Any) -> None:
     samples.add_argument("--shot", default=None, help="solo este plano (plano-0Nx)")
     samples.add_argument("-o", "--output", default="samples.json")
     samples.add_argument("--prefix", default="", help="ruta del repo en la máquina de MAGI-2")
-    narrate = command("narrate", "narración en español con la voz Phonon", cmd_pitch_narrate)
+    narrate = command("narrate", "narración con la voz Phonon del idioma", cmd_pitch_narrate)
     narrate.add_argument("--block", default=None, choices=pitch.BLOCK_ORDER)
     narrate.add_argument("--voice", default=None)
     command("align", "tiempos de palabras y momentos (sincronia.json)", cmd_pitch_align)
@@ -1256,6 +1263,60 @@ def _add_pitch_parser(sub: Any) -> None:
     poster = command("poster", "portada desde la imagen de referencia", cmd_pitch_poster)
     poster.add_argument("-o", "--output", default=str(pitch.MEDIA_DIR / pitch.POSTER_NAME))
     command("webdata", "regenera web/src/data/pitch.ts desde el guion", cmd_pitch_webdata)
+
+    # Pitch en vivo a dos voces (spec 040): guion bilingüe en docs/elevator-pitch/.
+    from . import live_pitch
+
+    for name, help_text, func in (
+        ("live-validate", "valida el guion del pitch en vivo (spec 040)", cmd_pitch_live_validate),
+        ("live-render", "genera los Markdown del pitch en vivo (spec 040)", cmd_pitch_live_render),
+    ):
+        live = pitch_sub.add_parser(name, help=help_text)
+        live.add_argument("--root", default=str(live_pitch.LIVE_ROOT))
+        live.add_argument("--repo", default=".")
+        live.add_argument("--lang", default="all", choices=("all", *live_pitch.LANGS))
+        live.add_argument("--json", action="store_true")
+        live.set_defaults(func=func)
+
+
+def cmd_pitch_live_validate(args: argparse.Namespace) -> int:
+    from . import live_pitch
+
+    try:
+        report = live_pitch.validate(Path(args.root), Path(args.repo), args.lang)
+    except live_pitch.LivePitchError as exc:
+        return _error(str(exc), 2)
+    if args.json:
+        print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        langs = list(report.seconds)
+        print(f"guion v{report.version} · {report.status} · tecnicismos: {report.technical}")
+        for block in report.blocks:
+            times = " ".join(
+                f"{lang}:{block['start'][lang]:6.1f}+{block['seconds'][lang]:4.1f}s"
+                for lang in langs
+            )
+            print(
+                f"  {block['id']:<20} {times}  habla {block['speaker']:<8} "
+                f"maneja {block['driver']:<8} {block['route']}"
+            )
+        print("  total: " + ", ".join(f"{k} {v:.1f} s" for k, v in report.seconds.items()))
+        for item in report.errors:
+            print(f"  ERROR {item['rule']} {item['block']}: {item['detail']}")
+        for item in report.warnings:
+            print(f"  aviso {item['rule']} {item['block']}: {item['detail']}")
+    return 0 if report.ok else 1
+
+
+def cmd_pitch_live_render(args: argparse.Namespace) -> int:
+    from . import live_pitch
+
+    try:
+        written = live_pitch.render(Path(args.root), Path(args.repo), args.lang)
+    except live_pitch.LivePitchError as exc:
+        return _error(str(exc), 1)
+    _emit({"written": [str(path) for path in written]}, args.json)
+    return 0
 
 
 def cmd_channels(args: argparse.Namespace) -> int:

@@ -996,6 +996,20 @@ Junto al video, la entrada declara que es generado con IA y que el proyecto es a
 Manuelita. El video no lleva rótulo grabado ([ADR 0032](docs/decisions/0032-video-pitch-magi2.md),
 [ADR 0033](docs/decisions/0033-pitch-v2-sincronia.md)).
 
+### Pitch en vivo a dos voces (spec 040)
+
+Además del video, hay un elevator pitch de 2 minutos para decir en persona. Es en español y en inglés, y lo
+presentan Jason y Roberto mientras recorren la web: uno habla y el otro maneja la pantalla.
+
+- Recorrido: entrada → agente con fuentes → evidencia → planificación → WhatsApp.
+- Incluye versiones de 10 s y 60 s, tarjetas de apoyo, plan B y preguntas probables.
+- Todo está en [`docs/elevator-pitch/`](docs/elevator-pitch/README.md).
+
+```bash
+uv run pml pitch live-validate   # duración ≤ 2 min, rutas, cifras con fuente, declaraciones de IA
+uv run pml pitch live-render     # genera guion.es.md, guion.en.md, tarjetas.md y versiones-cortas.md
+```
+
 ### Experiencia web y API
 
 La entrada actual es una página React servida por FastAPI:
@@ -1014,9 +1028,27 @@ cd web && npm run dev
 ```
 
 La plataforma (spec 026, [ADR 0030](docs/decisions/0030-plataforma-web-v1.md); rediseño como sitio de producto en
-la spec 031, [ADR 0035](docs/decisions/0035-frontend-profesional.md)) tiene cuatro áreas con un mismo sistema:
+la spec 031, [ADR 0035](docs/decisions/0035-frontend-profesional.md)) tiene cinco áreas con un mismo sistema:
 paleta de marca con los colores del logotipo de Manuelita, tipografía Archivo y fotos sustitutas de licencia libre
 ([créditos](web/public/media/fotos/CREDITOS.md)).
+
+**Español e inglés** (spec 039, [ADR 0041](docs/decisions/0041-sitio-bilingue.md)): el selector «ES | EN» de la
+barra cambia toda la web sin recargar; el idioma se recuerda y se comparte con `?lang=en`. Con la web en inglés, el
+agente, la bienvenida, las tareas de los Módulos 1 y 2 y los textos fijos del servidor responden en inglés, con las
+mismas citas. Los textos de la interfaz están en `web/src/i18n/messages/` (un archivo por área) y los del
+servidor en `config/i18n/server.en.toml`.
+
+El video pitch también tiene versión en inglés (voz Harper, subtítulos y transcripción en inglés) con los mismos
+planos aprobados, sin costo adicional. Todos los pasos del pitch aceptan `--lang en`; el guion está en
+`video/pitch/guion.en.toml` y la tabla `[speech]` ajusta solo la pronunciación de la voz:
+
+```bash
+uv run pml pitch validate --lang en --json   # mismos bloques, fuentes y momentos que el español
+uv run pml pitch narrate --lang en           # voz en inglés de config/voice.toml
+uv run pml pitch align --lang en --json      # sincronia.en.json
+uv run pml pitch assemble --lang en --json   # borrador en video/pitch/borrador/en/
+uv run pml pitch publish --lang en           # web/public/media/pitch-valeria.en.* y web/src/data/pitch.ts
+```
 
 ![Entrada de la plataforma Valer-IA (spec 031)](docs/capturas/plataforma-entrada.png)
 

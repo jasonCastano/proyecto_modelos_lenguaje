@@ -588,6 +588,19 @@ def build_scripted_model(task: str) -> ChatModel:
     return ScriptedTaskModel(task=task, citation_limit=limits.get(task, 2))
 
 
+# Spec 039: con la web en inglés, las tareas de los Módulos 1 y 2 responden en inglés americano.
+# Las etiquetas de cita y los títulos de las fuentes no cambian (se validan contra la evidencia).
+ENGLISH_INSTRUCTION = (
+    "IMPORTANT: write the whole answer in American English. Keep every citation label such as "
+    "[U1] exactly as it is, do not translate source titles, and keep the same fallback rule when "
+    "the evidence is missing."
+)
+
+
+def _with_language(system_text: str, language: str | None) -> str:
+    return f"{system_text}\n\n{ENGLISH_INSTRUCTION}" if language == "en" else system_text
+
+
 def _invoke(
     model: ChatModel, system_text: str, user_text: str, *, task: str
 ) -> tuple[str, tuple[int, int] | None]:
@@ -730,6 +743,7 @@ def answer_question(
     gold_dir: str | Path | None = None,
     project_root: Path | None = None,
     retrieval: HybridRetriever | None = None,
+    language: str | None = None,
 ) -> TaskResult:
     """Answer one question with gold evidence, verifiable citations and explicit fallback.
 
@@ -779,9 +793,10 @@ def answer_question(
     system_text = template.render(
         context=context,
         question=text,
-        language="español",
+        language="inglés estadounidense" if language == "en" else "español",
         min_citations=1,
     )
+    system_text = _with_language(system_text, language)
     answer, citations, invalid, usage = _generate_with_citations(
         model, system_text, text, selection, task="qa", min_citations=1
     )
@@ -872,6 +887,7 @@ def summarize_corpus(
     gold_dir: str | Path | None = None,
     context_window: int | None = None,
     project_root: Path | None = None,
+    language: str | None = None,
 ) -> TaskResult:
     """Summarize the gold corpus with 8–12 citations, declaring the pack actually used."""
     root = Path(project_root) if project_root is not None else PROJECT_ROOT
@@ -920,6 +936,7 @@ def summarize_corpus(
         min_citations=min_citations,
         max_citations=max_citations,
     )
+    system_text = _with_language(system_text, language)
     answer, citations, invalid, usage = _generate_with_citations(
         model,
         system_text,
@@ -1013,6 +1030,7 @@ def generate_faq(
     seeds: Sequence[FAQSeed] | None = None,
     gold_dir: str | Path | None = None,
     project_root: Path | None = None,
+    language: str | None = None,
 ) -> tuple[FAQItem, ...]:
     """Generate 10–20 FAQ entries from the gold seeds, one model call per seed."""
     root = Path(project_root) if project_root is not None else PROJECT_ROOT
@@ -1085,6 +1103,7 @@ def generate_faq(
             context=build_context(selected),
             min_citations=settings.faq_min_citations,
         )
+        system_text = _with_language(system_text, language)
         answer, citations, invalid, _usage = _generate_with_citations(
             model,
             system_text,

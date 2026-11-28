@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { useT } from "../i18n";
 import type { ApiError, CitedAnswer } from "../lib/types";
 import { statusLabel } from "../lib/format";
 import { SourceList } from "./SourceList";
@@ -45,18 +46,19 @@ interface AnswerPanelProps {
 }
 
 export function AnswerPanel({ answer, error, status, onRetry, onDemo }: AnswerPanelProps) {
+  const t = useT().agent;
   if (status === "submitting") {
     return (
       <div className="answer" data-testid="answer-panel" aria-live="polite">
         <div className="answer-head">
-          <h3>Buscando evidencia</h3>
-          <span className="loading-dots" aria-label="Cargando">
+          <h3>{t.answer.searching}</h3>
+          <span className="loading-dots" aria-label={t.answer.loading}>
             <span />
             <span />
             <span />
           </span>
         </div>
-        <p className="answer-body">Recuperando unidades y preparando una respuesta citada…</p>
+        <p className="answer-body">{t.answer.preparing}</p>
       </div>
     );
   }
@@ -65,7 +67,7 @@ export function AnswerPanel({ answer, error, status, onRetry, onDemo }: AnswerPa
     const safeError: ApiError =
       error ?? {
         code: "unexpected_error",
-        message: "No se pudo completar la consulta.",
+        message: t.answer.unexpected,
         retryable: true,
         action: "reintentar",
       };
@@ -77,19 +79,19 @@ export function AnswerPanel({ answer, error, status, onRetry, onDemo }: AnswerPa
         aria-live="assertive"
       >
         <div className="answer-head">
-          <h3>La consulta no se completó</h3>
+          <h3>{t.answer.failed}</h3>
           <span className="answer-meta">{safeError.code}</span>
         </div>
         <p className="answer-body">{safeError.message}</p>
         <div className="answer-actions">
           {safeError.retryable ? (
             <button className="btn btn-primary" type="button" onClick={onRetry}>
-              Reintentar
+              {t.answer.retry}
             </button>
           ) : null}
           {safeError.action === "usar demo" || safeError.code === "config_missing_key" ? (
             <button className="btn btn-accent" type="button" onClick={onDemo}>
-              Usar modo demostración
+              {t.banner.useDemo}
             </button>
           ) : null}
         </div>
@@ -109,11 +111,11 @@ export function AnswerPanel({ answer, error, status, onRetry, onDemo }: AnswerPa
       aria-live="polite"
     >
       <div className="answer-head">
-        <h3>{fallback ? "No hay evidencia suficiente" : "Respuesta con fuentes"}</h3>
+        <h3>{fallback ? t.answer.noEvidence : t.answer.withSources}</h3>
         <span className="answer-meta">
           {statusLabel(answer.status)} · {answer.model}
           <br />
-          {answer.latency_ms.toFixed(0)} ms · {answer.citations.length} citas
+          {answer.latency_ms.toFixed(0)} ms · {t.answer.citations(answer.citations.length)}
         </span>
       </div>
       <div className="answer-body">
@@ -123,7 +125,7 @@ export function AnswerPanel({ answer, error, status, onRetry, onDemo }: AnswerPa
       <SourceList citations={answer.citations} />
       <div className="answer-actions">
         <button className="btn btn-secondary" type="button" onClick={onRetry}>
-          Volver a preguntar
+          {t.answer.askAgain}
         </button>
       </div>
     </div>

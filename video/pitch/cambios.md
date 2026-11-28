@@ -28,6 +28,21 @@
 - **Aplicado** en `web/src/components/home/PitchVideo.tsx`, con sus pruebas en `PitchVideo.test.tsx` y el
   contrato `specs/028-video-pitch-magi2/contracts/web-ui.md`. Costo: 0 USD.
 
+## Cambio del 2026-11-28: versión en inglés (spec 039)
+
+- **Pedido por**: Roberto José Guerrero (2026-11-28): el mismo video con audio y subtítulos en inglés.
+- **Aplicado** (mismos planos aprobados, sin regenerar; costo en Higgsfield: **0 USD**):
+  - guion `guion.en.toml` 1.0.0, con los bloques, fuentes y momentos del español;
+  - narración con la voz Harper (`narracion/en/`), sincronía `sincronia.en.json` y tarjetas de perfil en
+    `graficos/en/` (Visitor, B2B customer, Supplier, Employee, Production planner);
+  - pronunciación: la voz decía «Valorier»; el audio dice «Valer I A» y los subtítulos «Valer-IA»;
+  - dos frases acortadas para caber en el reajuste 0,7–1,25 de los planos: «Valer-IA brings it all together…»
+    (escena 3) y «To know Manuelita, just ask.» (cierre).
+- **Comprobación**: `pml pitch validate --lang en` y `pml pitch check --lang en` en verde (55,92 s, 1080×1920,
+  20,0 MB, 21 de 23 momentos a ±0,5 s).
+- **Estado**: aprobado por el integrante y publicado con `pml pitch publish --lang en` (2026-11-28); la web
+  muestra el video del idioma activo.
+
 ---
 
 Escribe aquí lo que quieres cambiar del video (`web/public/media/pitch-valeria.mp4`). Cuando termines, avísale

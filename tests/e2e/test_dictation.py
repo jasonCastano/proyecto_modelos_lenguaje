@@ -47,7 +47,8 @@ def mic_page(browser: Browser, base_url: str, tmp_path: Path) -> Iterator[Page]:
             f"--use-file-for-fake-audio-capture={wav}",
         ],
     )
-    context = instance.new_context(viewport={"width": 1440, "height": 900})
+    # Spec 039: navegador propio (micrófono simulado); se fija el español como en conftest.
+    context = instance.new_context(viewport={"width": 1440, "height": 900}, locale="es-CO")
     context.route("**/media/pitch-valeria.mp4", lambda route: route.fulfill(status=404, body=""))
     context.grant_permissions(["microphone"], origin=base_url)
     page = context.new_page()

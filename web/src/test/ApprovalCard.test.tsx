@@ -3,6 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { ApprovalCard } from "../components/ApprovalCard";
+import { QuickReplies } from "../components/QuickReplies";
+import { setLanguage } from "../i18n";
 import type { PendingAction } from "../lib/types";
 
 const action: PendingAction = {
@@ -47,5 +49,26 @@ describe("ApprovalCard", () => {
     await user.click(screen.getByRole("button", { name: "Rechazar" }));
 
     expect(onDecide).toHaveBeenCalledWith("reject");
+  });
+});
+
+describe("Aprobaciones en inglés (spec 039)", () => {
+  it("la tarjeta y las respuestas rápidas usan el inglés; la decisión no cambia", async () => {
+    setLanguage("en");
+    const onDecide = vi.fn();
+    const user = userEvent.setup();
+    const { unmount } = render(<ApprovalCard action={action} onDecide={onDecide} />);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Save a preference");
+    expect(screen.getByLabelText("Value")).toHaveValue("viñetas");
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+    expect(onDecide).toHaveBeenCalledWith("approve");
+    unmount();
+
+    const remember: PendingAction = { ...action, tool: "remember_client", args: { name: "Ana" } };
+    render(<QuickReplies action={remember} busy={false} onDecide={onDecide} />);
+    expect(screen.getByText("Thank you, Ana. Do you want me to remember you on your next visits?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "No, thanks" }));
+    expect(onDecide).toHaveBeenLastCalledWith("reject");
+    expect(screen.getByRole("button", { name: "Yes, remember me" })).toBeInTheDocument();
   });
 });

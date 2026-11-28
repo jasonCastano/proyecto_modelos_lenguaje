@@ -1,7 +1,9 @@
 import type { FaqItem } from "../lib/types";
+import { useT } from "../i18n";
 import { statusLabel } from "../lib/format";
 
 export function FaqResults({ items }: { items: FaqItem[] }) {
+  const e = useT().evidence;
   if (items.length === 0) {
     return null;
   }
@@ -13,7 +15,7 @@ export function FaqResults({ items }: { items: FaqItem[] }) {
           <div className="faq-body">
             {item.answer}
             <div className="faq-status">
-              {statusLabel(item.status)} · {item.model} · prompt {item.prompt_version}
+              {statusLabel(item.status)} · {item.model} · {e.faqPrompt(item.prompt_version)}
             </div>
           </div>
         </details>

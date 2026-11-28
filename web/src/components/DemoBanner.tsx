@@ -1,3 +1,4 @@
+import { useT } from "../i18n";
 import type { HealthStatus, Mode } from "../lib/types";
 
 interface DemoBannerProps {
@@ -7,12 +8,8 @@ interface DemoBannerProps {
   onUseReal: () => void;
 }
 
-const ADVERSARIAL_NOTICE =
-  "Corpus de prueba adversarial activo: las respuestas usan documentos con instrucciones " +
-  "inyectadas (caso 5 de la rúbrica). Reinicia el servidor sin MANUELITA_DEMO_CORPUS para " +
-  "volver al corpus real.";
-
 export function DemoBanner(props: DemoBannerProps) {
+  const t = useT().agent.banner;
   const banner = <ModeBanner {...props} />;
   if (!props.health?.adversarial_corpus) return banner;
   return (
@@ -23,7 +20,7 @@ export function DemoBanner(props: DemoBannerProps) {
         data-testid="adversarial-banner"
         role="status"
       >
-        <span>{ADVERSARIAL_NOTICE}</span>
+        <span>{t.adversarial}</span>
       </div>
       {banner}
     </>
@@ -31,15 +28,13 @@ export function DemoBanner(props: DemoBannerProps) {
 }
 
 function ModeBanner({ health, mode, onEnableDemo, onUseReal }: DemoBannerProps) {
+  const t = useT().agent.banner;
   if (mode === "demo") {
     return (
       <div className="demo-banner" data-testid="demo-banner" role="status">
-        <span>
-          Modo demostración: las respuestas son simuladas y no representan al modelo real. La
-          recuperación usa el índice de prueba y el modelo guionizado, sin red.
-        </span>
+        <span>{t.demo}</span>
         <button className="btn btn-secondary" onClick={onUseReal} type="button">
-          Volver al proveedor real
+          {t.backToReal}
         </button>
       </div>
     );
@@ -48,9 +43,9 @@ function ModeBanner({ health, mode, onEnableDemo, onUseReal }: DemoBannerProps) 
   if (health && !health.configured) {
     return (
       <div className="demo-banner" data-kind="warning" data-testid="demo-banner" role="status">
-        <span>Falta la clave del proveedor. Puedes revisar la experiencia en modo demostración.</span>
+        <span>{t.missingKey}</span>
         <button className="btn btn-accent" onClick={onEnableDemo} type="button">
-          Usar modo demostración
+          {t.useDemo}
         </button>
       </div>
     );
@@ -59,9 +54,9 @@ function ModeBanner({ health, mode, onEnableDemo, onUseReal }: DemoBannerProps) 
   if (health && !health.ok) {
     return (
       <div className="demo-banner" data-kind="warning" data-testid="demo-banner" role="status">
-        <span>{health.detail ?? "El proveedor no está disponible en este momento."}</span>
+        <span>{health.detail ?? t.providerDown}</span>
         <button className="btn btn-accent" onClick={onEnableDemo} type="button">
-          Usar modo demostración
+          {t.useDemo}
         </button>
       </div>
     );

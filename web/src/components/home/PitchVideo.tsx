@@ -7,14 +7,19 @@
  * Los navegadores no dejan sonar un video antes de que la persona interactúe con la página. Por eso
  * el sonido se activa con la primera interacción (clic, toque o tecla) en cualquier parte, y el
  * video vuelve al inicio para que no se pierda la primera frase (decisión del integrante, 2026-11-27).
+ *
+ * Spec 039: con la web en inglés usa la versión en inglés (narración, subtítulos, portada,
+ * declaración y transcripción); si un idioma no tiene versión publicada, usa la española.
  */
 import { useEffect, useRef, useState } from "react";
 
 import { photoSrc, photoSrcSet } from "../../data/photos";
-import { PITCH_DISCLAIMER, PITCH_TRANSCRIPT, PITCH_VIDEO } from "../../data/pitch";
+import { PITCH_VERSIONS } from "../../data/pitch";
+import { useLanguage, useT } from "../../i18n";
 import { Link } from "../../lib/router";
 
 export const PITCH_SESSION_KEY = "valeria.pitch";
+/** Aviso en español cuando falta el video; el componente usa `t.home.pitch.error` (mismo texto en español). */
 export const PITCH_ERROR = "El video no está disponible; aquí tienes la transcripción.";
 const FIRST_GESTURES = ["pointerdown", "keydown", "touchstart"] as const;
 
@@ -44,6 +49,11 @@ function prefersReducedMotion(): boolean {
 }
 
 export function PitchVideo() {
+  const t = useT();
+  const { language } = useLanguage();
+  const copy = t.home.pitch;
+  const version = PITCH_VERSIONS[language] ?? PITCH_VERSIONS.es;
+  const versionLang = PITCH_VERSIONS[language] ? language : "es";
   const video = useRef<HTMLVideoElement>(null);
   const [initial] = useState<Seen>(readSeen);
   const [reduced] = useState(prefersReducedMotion);
@@ -135,7 +145,7 @@ export function PitchVideo() {
 
   return (
     <div
-      aria-label="Video pitch: conoce Valer-IA en un minuto"
+      aria-label={copy.label}
       className="pitch pitch--hero"
       data-state={compact ? "compact" : "open"}
       data-testid="pitch"
@@ -161,22 +171,28 @@ export function PitchVideo() {
           onError={() => setFailed(true)}
           onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
           playsInline
-          poster={PITCH_VIDEO.poster}
+          poster={version.poster}
           preload="metadata"
           ref={video}
-          src={PITCH_VIDEO.src}
+          src={version.src}
         >
-          <track default kind="captions" label="Español" src={PITCH_VIDEO.captions} srcLang="es" />
+          <track
+            default
+            kind="captions"
+            label={copy.captionsLabel}
+            src={version.captions}
+            srcLang={versionLang}
+          />
         </video>
         <div className="pitch__actions">
           {compact ? (
             <button className="btn" onClick={replay} type="button">
-              Ver el video
+              {copy.watch}
             </button>
           ) : (
             <>
               <button className="btn" onClick={toggleSound} type="button">
-                {muted ? "Activar sonido" : "Silenciar"}
+                {muted ? copy.unmute : copy.mute}
               </button>
               <button
                 className="btn"
@@ -184,28 +200,30 @@ export function PitchVideo() {
                 onClick={skip}
                 type="button"
               >
-                Saltar el video
+                {copy.skip}
               </button>
             </>
           )}
         </div>
       </div>
       <div className="pitch__card">
-        <p className="pitch__disclaimer">{PITCH_DISCLAIMER}.</p>
+        <p className="pitch__disclaimer" lang={versionLang}>
+          {version.disclaimer}.
+        </p>
         {failed ? (
           <p className="pitch__error" role="status">
-            {PITCH_ERROR}
+            {copy.error}
           </p>
         ) : null}
         {ended ? (
           <Link className="btn" to="/agente">
-            Empezar con Valer-IA
+            {copy.start}
           </Link>
         ) : null}
         <details className="pitch__transcript" open={openTranscript}>
-          <summary>Ver la transcripción</summary>
-          <ol>
-            {PITCH_TRANSCRIPT.map((item) => (
+          <summary>{copy.transcript}</summary>
+          <ol lang={versionLang}>
+            {version.transcript.map((item) => (
               <li key={item.id}>{item.text}</li>
             ))}
           </ol>

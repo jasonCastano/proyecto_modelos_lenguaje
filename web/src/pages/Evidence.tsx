@@ -11,6 +11,7 @@ import { RagConsole } from "../components/RagConsole";
 import { ServiceStatusBar } from "../components/evidence/ServiceStatusBar";
 import { ToolCatalogTable } from "../components/evidence/ToolCatalogTable";
 import { TraceViewer } from "../components/evidence/TraceViewer";
+import { useLanguage, useT } from "../i18n";
 import { getEvaluations, getServices, getTools, getTrace } from "../lib/evidence";
 import {
   ApiClientError,
@@ -22,7 +23,9 @@ import {
 } from "../lib/types";
 
 const THREAD_KEY = "manuelita.chat.thread";
-const NO_THREAD = "Haz una pregunta en el agente y vuelve aquí para ver su traza.";
+
+/** Errores de carga posibles; se guardan como clave para que cambien con el idioma. */
+type LoadError = "servicesError" | "toolsError" | "evaluationsError";
 
 export function currentThreadId(): string | null {
   try {
@@ -39,65 +42,63 @@ export function Evidence({ health = null }: { health?: HealthStatus | null }) {
   const [tools, setTools] = useState<ToolEvidence[]>([]);
   const [evaluations, setEvaluations] = useState<PublishedEvaluation[]>([]);
   const [trace, setTrace] = useState<TurnTrace | null>(null);
-  const [traceMessage, setTraceMessage] = useState<string | null>(NO_THREAD);
-  const [error, setError] = useState<string | null>(null);
+  // null = «sin hilo»: el texto sale del diccionario para seguir el idioma activo.
+  const [traceMessage, setTraceMessage] = useState<string | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
+  const e = useT().evidence;
+  const { language } = useLanguage();
 
   function loadTrace(turn?: number) {
     const threadId = currentThreadId();
     if (!threadId) {
       setTrace(null);
-      setTraceMessage(NO_THREAD);
+      setTraceMessage(null);
       return;
     }
     void getTrace(threadId, turn)
       .then(setTrace)
       .catch((caught) => {
         setTrace(null);
-        setTraceMessage(caught instanceof ApiClientError ? caught.apiError.message : NO_THREAD);
+        setTraceMessage(caught instanceof ApiClientError ? caught.apiError.message : null);
       });
   }
 
   useEffect(() => {
     void getServices()
       .then((result) => setServices(result.services))
-      .catch(() => setError("No se pudo consultar el estado de los servicios."));
+      .catch(() => setError("servicesError"));
     void getTools()
       .then((result) => setTools(result.tools))
-      .catch(() => setError("No se pudo cargar el catálogo de herramientas."));
+      .catch(() => setError("toolsError"));
     void getEvaluations()
       .then(setEvaluations)
-      .catch(() => setError("No se pudieron cargar las evaluaciones publicadas."));
+      .catch(() => setError("evaluationsError"));
     loadTrace();
-  }, []);
+    // Spec 039: los textos del servidor se vuelven a pedir en el idioma nuevo.
+  }, [language]);
 
   return (
     <div className="evidence">
       <header className="area-head">
-        <h1 className="type-display area-head__title">Evidencia técnica</h1>
-        <p className="area-head__lead">
-          Lo que el jurado puede comprobar: qué herramientas tiene el agente, qué hizo en el último
-          turno, qué servicios responden y cuánto midieron las evaluaciones.
-        </p>
+        <h1 className="type-display area-head__title">{e.title}</h1>
+        <p className="area-head__lead">{e.lead}</p>
       </header>
       {error ? (
         <p className="inline-error" role="alert">
-          {error}
+          {e[error]}
         </p>
       ) : null}
       <ServiceStatusBar services={services} />
       <div className="evidence__grid">
         <ToolCatalogTable tools={tools} />
-        <TraceViewer message={traceMessage} onTurn={(turn) => loadTrace(turn)} trace={trace} />
+        <TraceViewer message={traceMessage ?? e.noThread} onTurn={(turn) => loadTrace(turn)} trace={trace} />
       </div>
       <EvaluationsTable evaluations={evaluations} />
       <section aria-labelledby="modules-heading" className="modules">
         <h2 className="section-title" id="modules-heading">
-          Consulta, resumen y preguntas frecuentes
+          {e.modulesTitle}
         </h2>
-        <p className="modules__lead">
-          Las funciones de los Módulos 1 y 2 responden solo con el corpus público y citan cada
-          fragmento.
-        </p>
+        <p className="modules__lead">{e.modulesLead}</p>
         <RagConsole health={health} />
       </section>
       <div id="limites">

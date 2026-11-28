@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-import time
+import threading
 import tomllib
 from pathlib import Path
 
@@ -88,14 +88,21 @@ def test_services_report_reason_and_action_without_secrets(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-secreto-de-prueba")
+    # Spec 039: el chequeo lento espera un evento y no un sleep fijo, para que su hilo termine
+    # apenas acaba la prueba en vez de seguir vivo 3 s mientras corren las siguientes (en Windows
+    # coincidía con fallas nativas intermitentes de la suite completa).
+    release = threading.Event()
 
     def slow() -> dict:
-        time.sleep(3)
+        release.wait(3)
         return {"status": "up", "reason": "tarde", "action": ""}
 
     monkeypatch.setitem(api_evidence.CHECKS, "qdrant", slow)
     monkeypatch.setattr(api_evidence, "CHECK_TIMEOUT", 0.2)
-    body = client.get("/api/v1/evidence/services").json()
+    try:
+        body = client.get("/api/v1/evidence/services").json()
+    finally:
+        release.set()
     ids = [service["id"] for service in body["services"]]
     assert ids == ["model", "qdrant", "whatsapp", "gateway", "voice", "stt"]
     qdrant = next(s for s in body["services"] if s["id"] == "qdrant")

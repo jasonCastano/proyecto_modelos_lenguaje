@@ -1,8 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatTurnCard, ChatView } from "../components/ChatView";
+import { setLanguage } from "../i18n";
 import type { ChatResponse, ChatTurn } from "../lib/types";
 
 function makeTurn(overrides: Partial<ChatTurn> = {}): ChatTurn {
@@ -635,5 +636,46 @@ describe("ChatView", () => {
     expect(
       fetchMock.mock.calls.some((call) => String(call[0]).endsWith(`/threads/${answered.thread_id}`)),
     ).toBe(true);
+  });
+});
+
+describe("ChatView en inglés (spec 039)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("muestra el campo, el botón y el error del cliente en inglés y vuelve al español", async () => {
+    vi.stubGlobal("fetch", routedFetch(() => undefined));
+    window.history.replaceState(null, "", "/agente?lang=en");
+    render(<ChatView mode="demo" />);
+    const user = userEvent.setup();
+
+    const input = screen.getByTestId("chat-input");
+    expect(input).toHaveAttribute(
+      "placeholder",
+      "Write to Valer-IA Caña, for example: What does Manuelita produce?",
+    );
+    expect(screen.getByLabelText("Your message")).toBe(input);
+    expect(screen.getByTestId("chat-send")).toHaveTextContent("Send");
+    expect(screen.getByText("0/500 characters")).toBeInTheDocument();
+    await user.click(screen.getByTestId("chat-send"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Write a message before sending.");
+
+    act(() => setLanguage("es"));
+    expect(screen.getByTestId("chat-send")).toHaveTextContent("Enviar");
+    expect(screen.getByLabelText("Tu mensaje")).toBe(input);
+  });
+
+  it("la tarjeta del turno técnica usa las etiquetas en inglés", () => {
+    act(() => setLanguage("en"));
+    renderTurn(makeTurn());
+    expect(screen.getByTestId("route-chip")).toHaveTextContent("Route: Documents · 86%");
+    expect(screen.getByTestId("turn-trace")).toHaveTextContent(
+      "Decided by: LLM (alternative: Structured data) · 420 ms · 2 model calls · 1 searches",
+    );
+    expect(within(screen.getByTestId("source-list")).getByText("Sources")).toBeInTheDocument();
   });
 });

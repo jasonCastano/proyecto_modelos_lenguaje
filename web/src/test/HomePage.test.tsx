@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { setLanguage } from "../i18n";
 import { resetPlatform, usePlatform } from "../lib/platform";
 import { Home } from "../pages/Home";
 
@@ -87,5 +88,31 @@ describe("Home (spec 026, T042; spec 031)", () => {
       expect(img.closest("figure")?.querySelector("figcaption") ?? null).toBeNull();
     }
     expect(container.querySelectorAll("img[data-source='stand-in'][alt='']")).toHaveLength(1);
+  });
+
+  it("en inglés muestra la entrada en inglés con el aviso académico visible (spec 039)", async () => {
+    const { container } = render(<Home />);
+    act(() => setLanguage("en"));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "AI agents to ask about Manuelita" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Academic AI project. Not an official Manuelita channel.")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "One agent for every profile" })).toBeInTheDocument();
+    // El enlace conserva el idioma elegido (?lang=en).
+    expect(screen.getByRole("link", { name: "Talk to Valer-IA" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/agente/),
+    );
+    expect(screen.getByRole("link", { name: "See the evidence" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/evidencia/),
+    );
+    expect(screen.getByRole("heading", { name: "Every fact, with its source." })).toBeInTheDocument();
+    const row = container.querySelector('[data-profile="planificador"]') as HTMLElement;
+    expect(within(row).getByRole("heading", { name: "Production planner" })).toBeInTheDocument();
+    expect(screen.queryByText("Agentes de IA para consultar a Manuelita")).toBeNull();
+
+    await userEvent.click(within(row).getByRole("button"));
+    expect(window.location.pathname).toBe("/agente");
   });
 });

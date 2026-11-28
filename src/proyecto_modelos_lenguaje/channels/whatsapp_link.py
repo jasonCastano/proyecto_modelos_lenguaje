@@ -25,6 +25,8 @@ log = logging.getLogger(__name__)
 
 ENV_VAR = "VALERIA_WHATSAPP_NUMBER"
 MESSAGE = "Hola, Valer-IA"
+# Spec 039: el saludo sugerido sigue el idioma de la web.
+MESSAGES = {"es": MESSAGE, "en": "Hi, Valer-IA"}
 E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 QR_DARK = "#14240f"
 QR_LIGHT = "#ffffff"
@@ -71,9 +73,10 @@ def _mode(env: Mapping[str, str]) -> ChannelMode:
     return "open" if result.detail.startswith("ABIERTO") else "closed"
 
 
-def build_link(env: Mapping[str, str] | None = None) -> WhatsAppLinkData:
+def build_link(env: Mapping[str, str] | None = None, language: str = "es") -> WhatsAppLinkData:
     """Lo que la pestaña necesita; sin número válido, ``available=False`` y sin enlaces (SC-004)."""
     env = os.environ if env is None else env
+    message = MESSAGES.get(language, MESSAGE)
     raw = env.get(ENV_VAR, "")
     digits = normalize_number(raw)
     mode = _mode(env)
@@ -82,8 +85,8 @@ def build_link(env: Mapping[str, str] | None = None) -> WhatsAppLinkData:
             log.warning(
                 "whatsapp_link: formato inválido en %s (se esperaba +57 y 10 dígitos)", ENV_VAR
             )
-        return WhatsAppLinkData(False, mode, MESSAGE, None, None, None)
-    text = quote(MESSAGE, safe="")
+        return WhatsAppLinkData(False, mode, message, None, None, None)
+    text = quote(message, safe="")
     app_url = f"https://wa.me/{digits}?text={text}"
     web_url = f"https://web.whatsapp.com/send?phone={digits}&text={text}"
-    return WhatsAppLinkData(True, mode, MESSAGE, web_url, app_url, qr_svg(app_url))
+    return WhatsAppLinkData(True, mode, message, web_url, app_url, qr_svg(app_url))

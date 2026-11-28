@@ -7,28 +7,20 @@
  *
  * El número vive en el `.env` del servidor, nunca en el repositorio: la página pide el enlace y el QR al
  * backend. Sin número válido, sin red o con una respuesta inesperada, explica que el chat no está disponible y
- * lleva al Agente.
+ * lleva al Agente. Spec 039: los textos siguen el idioma activo.
  */
 import { useCallback, useEffect, useState } from "react";
 
 import { photoSrc, photoSrcSet } from "../data/photos";
+import { useLanguage, useT } from "../i18n";
+import { whatsapp as whatsappMessages } from "../i18n/messages/whatsapp";
 import { fetchWhatsAppLink } from "../lib/api";
 import { Link } from "../lib/router";
-import type { WhatsAppLink, WhatsAppMode } from "../lib/types";
+import type { WhatsAppLink } from "../lib/types";
 
-export const WA_NOTICE = "Proyecto académico con IA. No es un canal oficial de Manuelita.";
-export const WA_UNAVAILABLE = "El chat de WhatsApp no está disponible en este momento";
-
-const MODE_TEXT: Record<Exclude<WhatsAppMode, "unknown">, string> = {
-  open: "Abierto: cualquier número puede escribir",
-  closed: "Solo números de prueba del equipo",
-};
-
-const POINTS = [
-  "Pregunta lo mismo que en la web: productos, sostenibilidad, proveedores o la planificación.",
-  "Cada respuesta trae la fuente del dato, como en la web.",
-  "Escribe o manda una nota de voz, en español o en inglés.",
-];
+// El español, para quien importe las constantes (pruebas y otras áreas).
+export const WA_NOTICE = whatsappMessages.es.notice;
+export const WA_UNAVAILABLE = whatsappMessages.es.unavailable;
 
 type State =
   | { kind: "loading" }
@@ -48,6 +40,8 @@ function step(index: number) {
 }
 
 export function WhatsApp() {
+  const t = useT().whatsapp;
+  const { language } = useLanguage();
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const load = useCallback(() => {
@@ -65,12 +59,14 @@ export function WhatsApp() {
     };
   }, []);
 
-  useEffect(() => load(), [load]);
+  // Spec 039: el saludo del enlace y del QR sigue el idioma; se vuelve a pedir al cambiarlo.
+  useEffect(() => load(), [load, language]);
 
   const link = state.kind === "ready" && state.link.available ? state.link : null;
   const mobile = isMobileDevice();
   const href = link ? (mobile ? link.app_url : link.web_url) : null;
   const unavailable = state.kind === "error" || (state.kind === "ready" && !state.link.available);
+  const modeText = link?.mode === "open" ? t.modeOpen : link?.mode === "closed" ? t.modeClosed : null;
 
   return (
     <>
@@ -78,21 +74,21 @@ export function WhatsApp() {
         <div className="wrap wa__grid">
           <div className="wa__text">
             <p className="wa__notice wa-notice" data-enter-step style={step(0)}>
-              {WA_NOTICE}
+              {t.notice}
             </p>
             <h1 className="wa__title" data-enter-step id="whatsapp-title" style={step(1)} tabIndex={-1}>
-              Habla con Valer-IA por WhatsApp
+              {t.title}
             </h1>
             <p className="wa__lead wa-lead" data-enter-step style={step(2)}>
-              El mismo agente de esta web te responde en WhatsApp, desde el computador o desde tu celular.
+              {t.lead}
             </p>
             <ul className="wa__points" data-enter-step style={step(3)}>
-              {POINTS.map((point) => (
+              {t.points.map((point) => (
                 <li key={point}>{point}</li>
               ))}
             </ul>
             <a className="btn wa__to-options" data-enter-step href="#conectar" style={step(4)}>
-              Ver cómo conectarte
+              {t.toOptions}
             </a>
           </div>
           <div className="wa__visual" data-enter-step style={step(5)}>
@@ -119,11 +115,11 @@ export function WhatsApp() {
         <div className="wrap">
           <div className="wa-connect__head">
             <h2 className="site-h2" id="conectar-title">
-              Elige cómo conectarte
+              {t.connectTitle}
             </h2>
-            {link && link.mode !== "unknown" ? (
+            {link && modeText ? (
               <p className="wa__mode" data-mode={link.mode} data-testid="wa-mode">
-                {MODE_TEXT[link.mode]}
+                {modeText}
               </p>
             ) : null}
           </div>
@@ -132,13 +128,9 @@ export function WhatsApp() {
             <div className="wa-connect__options">
               <article className="wa-option" aria-labelledby="wa-option-web">
                 <h3 className="wa-option__title" id="wa-option-web">
-                  {mobile ? "Desde este celular" : "Desde este computador"}
+                  {mobile ? t.fromThisPhone : t.fromThisComputer}
                 </h3>
-                <p className="wa-option__text">
-                  {mobile
-                    ? "Abre la aplicación de WhatsApp con el chat de Valer-IA y el saludo listo para enviar."
-                    : "Abre WhatsApp Web con el chat de Valer-IA y el saludo listo para enviar."}
-                </p>
+                <p className="wa-option__text">{mobile ? t.appText : t.webText}</p>
                 <a
                   className="btn wa__open"
                   data-testid="wa-open"
@@ -147,48 +139,42 @@ export function WhatsApp() {
                   target="_blank"
                 >
                   <img alt="" className="wa__icon" height={22} src="/media/iconos/whatsapp.svg" width={22} />
-                  {mobile ? "Abrir WhatsApp" : "Abrir WhatsApp Web"}
-                  <span className="visually-hidden"> (se abre en una pestaña nueva)</span>
+                  {mobile ? t.openApp : t.openWeb}
+                  <span className="visually-hidden">{t.newTab}</span>
                 </a>
-                <p className="wa-option__needs wa-needs">
-                  {mobile
-                    ? "Necesitas la aplicación de WhatsApp instalada."
-                    : "Necesitas WhatsApp Web vinculado a tu celular."}
-                </p>
+                <p className="wa-option__needs wa-needs">{mobile ? t.needsApp : t.needsWeb}</p>
               </article>
 
               {link.qr_svg ? (
                 <article className="wa-option wa-option--qr" aria-labelledby="wa-option-qr">
                   <h3 className="wa-option__title" id="wa-option-qr">
-                    {mobile ? "Desde otro celular" : "Desde tu celular"}
+                    {mobile ? t.fromAnotherPhone : t.fromYourPhone}
                   </h3>
                   <div
-                    aria-label="Código QR para abrir el chat en tu teléfono"
+                    aria-label={t.qrLabel}
                     className="wa__qr"
                     dangerouslySetInnerHTML={{ __html: link.qr_svg }}
                     data-testid="wa-qr"
                     role="img"
                   />
-                  <p className="wa-option__text wa-option__qr-text">
-                    Escanea el código con la cámara de tu celular y se abre el chat.
-                  </p>
+                  <p className="wa-option__text wa-option__qr-text">{t.qrText}</p>
                 </article>
               ) : null}
             </div>
           ) : null}
 
-          {state.kind === "loading" ? <p className="wa-connect__loading">Cargando el enlace…</p> : null}
+          {state.kind === "loading" ? <p className="wa-connect__loading">{t.loading}</p> : null}
 
           {unavailable ? (
             <div className="wa__unavailable" role="status">
-              <p className="wa__unavailable-text">{WA_UNAVAILABLE}</p>
+              <p className="wa__unavailable-text">{t.unavailable}</p>
               <div className="wa__unavailable-actions">
                 <Link className="btn" to="/agente">
-                  Habla con Valer-IA aquí
+                  {t.talkHere}
                 </Link>
                 {state.kind === "error" ? (
                   <button className="btn btn--line" onClick={load} type="button">
-                    Reintentar
+                    {t.retry}
                   </button>
                 ) : null}
               </div>

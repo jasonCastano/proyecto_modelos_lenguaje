@@ -70,6 +70,8 @@ from .channels.transcription import transcribe_bytes
 from .channels.voice import ChannelVoice
 from .channels.whatsapp_link import build_link as build_whatsapp_link
 from .config import PROJECT_ROOT
+from .i18n import resolve_language
+from .i18n import text as i18n_text
 from .llm import (
     LLMAuthError,
     LLMConfigError,
@@ -320,7 +322,9 @@ def _api_error(
     )
 
 
-def _exception_response(exc: Exception) -> JSONResponse:
+def _exception_response(exc: Exception, lang: str | None = None) -> JSONResponse:
+    """Sobre de error; con ``lang="en"`` el ``message`` fijo sale en inglés y el ``code`` no cambia
+    (spec 039). Los mensajes que vienen de la excepción (``TaskError``) se dejan como llegan."""
     if isinstance(exc, TaskError):
         if exc.code in {"empty_question", "question_too_long"}:
             status_code = 422
@@ -341,7 +345,11 @@ def _exception_response(exc: Exception) -> JSONResponse:
     if isinstance(exc, LLMConfigError):
         return _api_error(
             exc.code,
-            "Falta la clave del proveedor. Define DEEPSEEK_API_KEY o usa el modo demostración.",
+            i18n_text(
+                "errors.api.missing_key",
+                lang,
+                "Falta la clave del proveedor. Define DEEPSEEK_API_KEY o usa el modo demostración.",
+            ),
             retryable=False,
             action="configurar clave",
             status_code=503,
@@ -349,7 +357,11 @@ def _exception_response(exc: Exception) -> JSONResponse:
     if isinstance(exc, LLMAuthError):
         return _api_error(
             exc.code,
-            "La clave del proveedor no es válida o fue revocada.",
+            i18n_text(
+                "errors.api.invalid_key",
+                lang,
+                "La clave del proveedor no es válida o fue revocada.",
+            ),
             retryable=False,
             action="configurar clave",
             status_code=502,
@@ -357,7 +369,11 @@ def _exception_response(exc: Exception) -> JSONResponse:
     if isinstance(exc, LLMRateLimitError):
         return _api_error(
             exc.code,
-            "El proveedor limitó temporalmente la solicitud. Espera y reintenta.",
+            i18n_text(
+                "errors.api.rate_limited",
+                lang,
+                "El proveedor limitó temporalmente la solicitud. Espera y reintenta.",
+            ),
             retryable=True,
             action="reintentar",
             status_code=429,
@@ -365,7 +381,11 @@ def _exception_response(exc: Exception) -> JSONResponse:
     if isinstance(exc, LLMTimeoutError):
         return _api_error(
             exc.code,
-            "El proveedor tardó demasiado. Reintenta o usa el modo demostración.",
+            i18n_text(
+                "errors.api.provider_timeout",
+                lang,
+                "El proveedor tardó demasiado. Reintenta o usa el modo demostración.",
+            ),
             retryable=True,
             action="reintentar",
             status_code=504,
@@ -373,7 +393,11 @@ def _exception_response(exc: Exception) -> JSONResponse:
     if isinstance(exc, LLMModelMissingError):
         return _api_error(
             exc.code,
-            "El modelo configurado no está disponible en la cuenta.",
+            i18n_text(
+                "errors.api.model_missing",
+                lang,
+                "El modelo configurado no está disponible en la cuenta.",
+            ),
             retryable=False,
             action="revisar configuración",
             status_code=503,
@@ -381,14 +405,22 @@ def _exception_response(exc: Exception) -> JSONResponse:
     if isinstance(exc, (LLMUnavailableError, LLMResponseError, RetrievalError)):
         return _api_error(
             getattr(exc, "code", "provider_unavailable"),
-            "El servicio de conocimiento no está disponible en este momento.",
+            i18n_text(
+                "errors.api.knowledge_unavailable",
+                lang,
+                "El servicio de conocimiento no está disponible en este momento.",
+            ),
             retryable=True,
             action="reintentar",
             status_code=502,
         )
     return _api_error(
         "unexpected_error",
-        "Ocurrió un error controlado. Revisa el estado y vuelve a intentar.",
+        i18n_text(
+            "errors.api.unexpected",
+            lang,
+            "Ocurrió un error controlado. Revisa el estado y vuelve a intentar.",
+        ),
         retryable=True,
         action="reintentar",
         status_code=500,
@@ -413,7 +445,9 @@ async def validation_error(_request: Request, exc: RequestValidationError) -> JS
         )
     elif _request.url.path.startswith("/api/v1/planning"):  # spec 026
         code = "invalid_scenario"
-        message = api_planning.scenario_error_message(exc.errors())
+        message = api_planning.scenario_error_message(
+            exc.errors(), resolve_language(_request.query_params.get("lang"))
+        )
     else:
         code = "invalid_request"
         message = "La solicitud no cumple el contrato de la API."
@@ -472,12 +506,13 @@ def health(probe: bool = False) -> HealthStatus | JSONResponse:
 
 
 @app.get("/api/showcase", response_model=ShowcaseResponse)
-def showcase() -> ShowcaseResponse | JSONResponse:
-    """Recorrido de los Módulos 1 y 2 con métricas reales del repositorio."""
+def showcase(lang: str | None = None) -> ShowcaseResponse | JSONResponse:
+    """Recorrido de los Módulos 1 y 2 con métricas reales del repositorio (``?lang=en``: inglés)."""
+    language = resolve_language(lang)
     try:
-        return build_showcase()
+        return build_showcase(lang=language) if language == "en" else build_showcase()
     except Exception as exc:
-        return _exception_response(exc)
+        return _exception_response(exc, language)
 
 
 @app.post("/api/ask", response_model=CitedAnswer)
@@ -492,9 +527,10 @@ def ask(payload: AskRequest) -> CitedAnswer | JSONResponse:
             gold_dir=GOLD_DIR,
             project_root=PROJECT_ROOT,
             retrieval=_retriever(payload.mode),
+            language=payload.language,
         )
     except Exception as exc:
-        return _exception_response(exc)
+        return _exception_response(exc, payload.language)
     return _to_answer(result, str(uuid.uuid4()), payload.mode)
 
 
@@ -508,9 +544,10 @@ def summary(payload: SummaryRequest) -> CitedAnswer | JSONResponse:
             units=_units(),
             gold_dir=GOLD_DIR,
             project_root=PROJECT_ROOT,
+            language=payload.language,
         )
     except Exception as exc:
-        return _exception_response(exc)
+        return _exception_response(exc, payload.language)
     return _to_answer(result, str(uuid.uuid4()), payload.mode)
 
 
@@ -525,9 +562,10 @@ def faq(payload: FaqRequest) -> FaqResponse | JSONResponse:
             seeds=_seeds(),
             gold_dir=GOLD_DIR,
             project_root=PROJECT_ROOT,
+            language=payload.language,
         )
     except Exception as exc:
-        return _exception_response(exc)
+        return _exception_response(exc, payload.language)
     return FaqResponse(items=[_faq_item(item) for item in items])
 
 
@@ -596,10 +634,13 @@ def observability(mode: Literal["demo", "real"] | None = None) -> ObservabilityS
 
 
 @app.get("/api/welcome", response_model=WelcomeResponse)
-def welcome():
-    """Bienvenida de Valer-IA Caña (spec 018): plantilla con citas al oro, sin LLM."""
+def welcome(lang: str | None = None):
+    """Bienvenida de Valer-IA Caña (spec 018): plantilla con citas al oro, sin LLM.
+
+    Spec 039: ``?lang=en`` devuelve la versión en inglés, con las mismas citas.
+    """
     try:
-        return WelcomeResponse(**load_welcome())
+        return WelcomeResponse(**load_welcome(language=resolve_language(lang)))
     except Exception:
         return _api_error(
             "welcome_unavailable",
@@ -796,7 +837,7 @@ async def stt(request: Request):
     return SttResult(**result.to_dict())
 
 
-def _chat_error(exc: Exception) -> JSONResponse:
+def _chat_error(exc: Exception, lang: str | None = None) -> JSONResponse:
     if isinstance(exc, ChatError):
         return _api_error(
             exc.code,
@@ -813,7 +854,7 @@ def _chat_error(exc: Exception) -> JSONResponse:
             action="revisar configuración",
             status_code=503,
         )
-    return _exception_response(exc)
+    return _exception_response(exc, lang)
 
 
 @app.post("/api/chat", response_model=ChatResponse)
@@ -828,9 +869,10 @@ def chat(payload: ChatRequest) -> dict[str, Any] | JSONResponse:
             mode=payload.mode,
             input_meta=payload.input.model_dump() if payload.input else None,
             profile=payload.profile,
+            language=payload.language,  # spec 039: la web en inglés
         )
     except Exception as exc:
-        return _chat_error(exc)
+        return _chat_error(exc, payload.language)
     return outcome.to_dict()
 
 
@@ -861,9 +903,10 @@ def chat_stream(payload: ChatRequest) -> StreamingResponse | JSONResponse:
             mode=payload.mode,
             input_meta=payload.input.model_dump() if payload.input else None,
             profile=payload.profile,
+            language=payload.language,  # spec 039: la web en inglés
         )
     except Exception as exc:
-        return _chat_error(exc)
+        return _chat_error(exc, payload.language)
     return StreamingResponse(
         (_sse(event) for event in events),
         media_type="text/event-stream",
@@ -879,7 +922,7 @@ def resume(thread_id: str, payload: ResumeRequest) -> dict[str, Any] | JSONRespo
             thread_id, action_id=payload.action_id, decision=payload.decision, args=payload.args
         )
     except Exception as exc:
-        return _chat_error(exc)
+        return _chat_error(exc, payload.language)
     return outcome.to_dict()
 
 
@@ -1086,10 +1129,13 @@ def channel_status(request: Request) -> dict[str, Any] | JSONResponse:
 
 
 @app.get("/api/channels/whatsapp", response_model=WhatsAppLink)
-def whatsapp_link(response: Response) -> dict[str, Any]:
-    """Spec 032: enlace público al chat de WhatsApp, sin token; el número sale del ``.env``."""
+def whatsapp_link(response: Response, lang: str | None = None) -> dict[str, Any]:
+    """Spec 032: enlace público al chat de WhatsApp, sin token; el número sale del ``.env``.
+
+    Spec 039: ``?lang=en`` arma el enlace y el QR con el saludo en inglés.
+    """
     response.headers["Cache-Control"] = "no-store"
-    return build_whatsapp_link().to_dict()
+    return build_whatsapp_link(language=resolve_language(lang)).to_dict()
 
 
 def _retriever_ok() -> bool:

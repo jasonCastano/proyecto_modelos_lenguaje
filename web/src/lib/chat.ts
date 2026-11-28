@@ -1,4 +1,5 @@
-import { request } from "./api";
+import { messagesFor } from "../i18n";
+import { languageField, request, withApiLanguage } from "./api";
 import {
   ApiClientError,
   type ChatStreamEvent,
@@ -37,6 +38,7 @@ export function sendChat(input: SendChatInput, signal?: AbortSignal): Promise<Ch
       mode: input.mode,
       ...(input.input ? { input: input.input } : {}),
       ...(input.profile ? { profile: input.profile } : {}),
+      ...languageField(),
     }),
     signal,
   });
@@ -54,7 +56,12 @@ export function resumeThread(
 ): Promise<ChatResponse> {
   return request<ChatResponse>(`/threads/${encodeURIComponent(threadId)}/resume`, {
     method: "POST",
-    body: JSON.stringify({ action_id: actionId, decision, ...(args ? { args } : {}) }),
+    body: JSON.stringify({
+      action_id: actionId,
+      decision,
+      ...(args ? { args } : {}),
+      ...languageField(),
+    }),
   });
 }
 
@@ -93,9 +100,7 @@ function abortError(signal: AbortSignal | undefined): ApiClientError {
   const timedOut = signal?.reason === "timeout";
   return new ApiClientError({
     code: timedOut ? "timeout" : "cancelled",
-    message: timedOut
-      ? "La respuesta tardó demasiado y se canceló. Vuelve a intentar."
-      : "Detuviste la generación.",
+    message: timedOut ? messagesFor().agent.network.timeout : messagesFor().agent.network.cancelled,
     retryable: true,
     action: "reintentar",
   });
@@ -112,7 +117,7 @@ export async function streamChat(
 ): Promise<ChatResponse> {
   let response: Response;
   try {
-    response = await fetch("/api/chat/stream", {
+    response = await fetch(`/api${withApiLanguage("/chat/stream")}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       body: JSON.stringify({
@@ -123,6 +128,7 @@ export async function streamChat(
         mode: input.mode,
         ...(input.input ? { input: input.input } : {}),
         ...(input.profile ? { profile: input.profile } : {}),
+        ...languageField(),
       }),
       signal,
     });
@@ -130,7 +136,7 @@ export async function streamChat(
     if (signal?.aborted) throw abortError(signal);
     throw new ApiClientError({
       code: "network_error",
-      message: "No se pudo conectar con el servicio. Revisa la conexión y vuelve a intentar.",
+      message: messagesFor().agent.network.connection,
       retryable: true,
       action: "reintentar",
     });
@@ -143,7 +149,7 @@ export async function streamChat(
       // Solo un servidor sin la ruta de streaming justifica caer a POST /api/chat.
       throw new ApiClientError({
         code: "stream_unavailable",
-        message: "El servicio no ofrece streaming.",
+        message: messagesFor().agent.network.streamUnavailable,
         retryable: true,
         action: "reintentar",
       });
@@ -151,7 +157,7 @@ export async function streamChat(
     throw new ApiClientError(
       payload?.error ?? {
         code: "http_error",
-        message: "El servicio devolvió un error controlado.",
+        message: messagesFor().agent.network.http,
         retryable: response.status >= 500,
         action: response.status >= 500 ? "reintentar" : "revisar",
       },
@@ -169,7 +175,7 @@ export async function streamChat(
       if (signal?.aborted) throw abortError(signal);
       throw new ApiClientError({
         code: "stream_incomplete",
-        message: "La respuesta se interrumpió antes de terminar. Vuelve a intentar.",
+        message: messagesFor().agent.network.incomplete,
         retryable: true,
         action: "reintentar",
       });
@@ -198,7 +204,7 @@ export async function streamChat(
   if (!final) {
     throw new ApiClientError({
       code: "stream_incomplete",
-      message: "La respuesta se interrumpió antes de terminar. Vuelve a intentar.",
+      message: messagesFor().agent.network.incomplete,
       retryable: true,
       action: "reintentar",
     });

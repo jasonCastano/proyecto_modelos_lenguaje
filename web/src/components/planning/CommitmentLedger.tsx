@@ -2,7 +2,8 @@
  * Libro de compromisos (spec 026, design.md §3): una fila por contrato con una marca en el mínimo
  * contratado. Lo que falta va en trama diagonal, no solo en color. Sin solución, por prioridad.
  */
-import { fmt, PRODUCT_LABEL } from "../../lib/planningFormat";
+import { useT } from "../../i18n";
+import { fmt, productLabel } from "../../lib/planningFormat";
 import type { CommitmentView, PlanResponse } from "../../lib/types";
 import { PRODUCT_GLYPHS } from "../brand/ProductGlyphs";
 
@@ -40,10 +41,11 @@ interface LedgerProps {
 }
 
 export function CommitmentLedger({ plan, commitments }: LedgerProps) {
+  const l = useT().planning.ledger;
   return (
     <section aria-labelledby="ledger-title" className="ledger">
       <h2 className="panel-title" id="ledger-title">
-        Libro de compromisos
+        {l.title}
       </h2>
       <svg aria-hidden="true" className="ledger__defs" height="0" width="0">
         <defs>
@@ -74,9 +76,9 @@ export function CommitmentLedger({ plan, commitments }: LedgerProps) {
             >
               <Glyph className="ledger__glyph" />
               <div className="ledger__who">
-                <span className="ledger__product">{PRODUCT_LABEL[commitment.product]}</span>
+                <span className="ledger__product">{productLabel(commitment.product)}</span>
                 <span className="ledger__party">
-                  {commitment.counterparty}, prioridad {commitment.priority}
+                  {l.party(commitment.counterparty, commitment.priority)}
                 </span>
               </div>
               <svg
@@ -106,8 +108,10 @@ export function CommitmentLedger({ plan, commitments }: LedgerProps) {
               </svg>
               <span className="ledger__verdict type-data">
                 {met
-                  ? `cumple ${margin >= 0.05 ? `+${fmt(margin, 1)} %` : "justo"}`
-                  : `falta ${fmt(missing)} ${commitment.unit}`}
+                  ? margin >= 0.05
+                    ? l.meetsBy(fmt(margin, 1))
+                    : l.meetsExactly
+                  : l.missing(fmt(missing), commitment.unit)}
               </span>
             </li>
           );

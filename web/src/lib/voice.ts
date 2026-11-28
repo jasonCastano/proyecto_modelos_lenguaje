@@ -6,6 +6,7 @@
  *   Web Audio. Una sola sesión suena a la vez; `stop()` corta el audio y aborta las peticiones.
  * La limpieza del texto (citas, Markdown, marcas) la hace el servidor.
  */
+import { messagesFor } from "../i18n";
 import { request } from "./api";
 import type { AnalyserLike } from "./lipsync";
 import { ApiClientError, type VoiceStatus } from "./types";
@@ -166,7 +167,7 @@ export async function fetchSpeech(input: SpeechRequest, signal?: AbortSignal): P
     throw new ApiClientError(
       payload?.error ?? {
         code: response.status === 503 ? "voice_unavailable" : "voice_error",
-        message: "La voz no está disponible.",
+        message: messagesFor().agent.voice.errorUnavailable,
         retryable: response.status !== 503,
         action: response.status === 503 ? "continuar sin voz" : "reintentar",
       },

@@ -31,6 +31,9 @@ import {
   type ProfileOption,
   type RetrievalTrace,
 } from "../lib/types";
+import { messagesFor, useT } from "../i18n";
+import { formatNumber } from "../i18n/format";
+import { audienceLabel } from "../lib/platform";
 import { useDictation, type TranscriptInfo } from "../lib/useDictation";
 import { useVoice } from "../lib/useVoice";
 import { adoptUser, resetVisit, viewMode, visitUser } from "../lib/session";
@@ -46,68 +49,34 @@ import { WelcomeMessage } from "./WelcomeMessage";
 
 const THREAD_KEY = "manuelita.chat.thread";
 const MAX_CHARS = 500;
-const PREFERENCE_LABEL: Record<string, string> = {
-  response_format: "formato",
-  topics_of_interest: "temas",
-  language: "idioma",
-};
+// Etiquetas de memoria, rutas, Jev y decisiones: t.agent.chat en i18n/messages/agent.ts (spec 039).
 
-const PROFILE_LABEL: Record<ProfileItem["key"], string> = {
-  name: "nombre",
-  workplace: "trabajo",
-  role: "cargo",
-  city: "ciudad",
-};
-
-/** Spec 025: etiquetas de los perfiles de la plataforma (iguales a config/profiles.toml). */
-export const AUDIENCE_LABEL: Record<string, string> = {
-  visitante: "Visitante",
-  cliente: "Cliente B2B",
-  proveedor: "Proveedor",
-  colaborador: "Colaborador",
-  planificador: "Planificador industrial",
-};
-
-const ROUTE_LABEL: Record<ChatRouteName, string> = {
-  direct: "Directa",
-  documental: "Documentos",
-  structured: "Datos estructurados",
-  mixed: "Documentos + datos",
-  out_of_scope: "Fuera de alcance",
-  clarify: "Aclaración",
-  planning: "Planificación industrial",
-};
+/** Nombre visible de la ruta en el idioma activo. */
+function routeLabel(route: ChatRouteName): string {
+  return messagesFor().agent.chat.routes[route] ?? route;
+}
 
 /** Spec 022: resumen de lo que hizo el gatekeeper Jev en el turno (vista técnica). */
 export function jevSummary(jev: ChatTurn["jev"]): string | null {
   if (!jev || jev.status === "skipped") return null;
-  if (jev.status === "failed") return `Jev no disponible (${jev.reason ?? "error"}) → decidió el LLM`;
-  const confidence = (jev.confidence ?? 0).toLocaleString("es-CO", {
+  const t = messagesFor().agent.chat;
+  if (jev.status === "failed") return t.jevFailed(jev.reason ?? "error");
+  const confidence = formatNumber(jev.confidence ?? 0, undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  const route = jev.route ? ROUTE_LABEL[jev.route] : "—";
+  const route = jev.route ? routeLabel(jev.route) : "—";
   const latency = jev.latency_ms !== undefined ? ` · ${jev.latency_ms} ms` : "";
   return jev.accepted
-    ? `Jev: ${route} ${confidence}${latency}`
-    : `Jev sugirió ${route} (${confidence})${latency} → decidió el LLM`;
+    ? t.jevAccepted(route, confidence, latency)
+    : t.jevSuggested(route, confidence, latency);
 }
 
-const GATEKEEPER_LABEL: Record<string, string> = {
-  active: "activo",
-  simulated: "simulado (demo)",
-  no_key: "sin clave (desactivado)",
-  disabled: "desactivado",
-};
-
-const DECIDED_LABEL: Record<ChatRoute["decided_by"], string> = {
-  rules: "reglas",
-  llm: "LLM",
-  demo: "heurística demo",
-  jev: "Jev (System One)",
-};
-
-/** Mensajes de los casos de la rúbrica del Módulo 2 (docs/rubrica_modulo2.md). */
+/**
+ * Mensajes de los casos de la rúbrica del Módulo 2 (docs/rubrica_modulo2.md). El mensaje se queda en
+ * español porque el enrutador del servidor está afinado con él; la etiqueta del botón se traduce
+ * (t.agent.chat.demoCases, mismo orden).
+ */
 export const DEMO_CASES: Array<{ label: string; message: string }> = [
   { label: "RAG documental", message: "¿Qué dice el corpus sobre la política de calidad?" },
   { label: "Memoria: presentarse", message: "Me llamo Ana y trabajo en Carvajal" },
@@ -147,11 +116,6 @@ function rememberThread(entry: RecentThread): RecentThread[] {
   writeLocal(RECENT_KEY, JSON.stringify(next));
   return next;
 }
-
-const VARIANT_LABEL: Record<ChatVariant, string> = {
-  chain: "Cadena",
-  agent: "Agente",
-};
 
 function readSession(key: string): string | null {
   try {
@@ -259,20 +223,14 @@ function turnCitations(turn: ChatTurn): Citation[] {
   }));
 }
 
-const REDACTED_LABEL: Record<string, string> = {
-  EMAIL: "‹correo protegido›",
-  PHONE: "‹teléfono protegido›",
-  DOCUMENT: "‹documento protegido›",
-  CREDIT_CARD: "‹tarjeta protegida›",
-};
-
 /** Spec 018: en la vista de visitante, las marcas de redacción se muestran en lenguaje natural. */
 export function visitorText(text: string): string {
-  return text.replace(/\[REDACTED_([A-Z_]+)\]/g, (match, kind: string) => REDACTED_LABEL[kind] ?? match);
+  const labels = messagesFor().agent.chat.redacted;
+  return text.replace(/\[REDACTED_([A-Z_]+)\]/g, (match, kind: string) => labels[kind] ?? match);
 }
 
 function seconds(ms: number, digits = 1): string {
-  return (ms / 1000).toLocaleString("es-CO", {
+  return formatNumber(ms / 1000, undefined, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
@@ -281,13 +239,14 @@ function seconds(ms: number, digits = 1): string {
 /** Spec 023: «🎙 por voz · audio 2,0 s · reconocimiento 0,45 s» (vista técnica). */
 export function inputSummary(input: ChatTurn["input"]): string | null {
   if (!input || input.source !== "voice") return null;
+  const t = messagesFor().agent.chat;
   const parts = [
-    "🎙 por voz",
-    `audio ${seconds(input.audio_ms)} s`,
-    `reconocimiento ${seconds(input.stt_ms, 2)} s`,
+    t.inputVoice,
+    t.inputAudio(seconds(input.audio_ms)),
+    t.inputRecognition(seconds(input.stt_ms, 2)),
   ];
-  if (input.edited) parts.push("editado");
-  if (input.handsfree) parts.push("manos libres");
+  if (input.edited) parts.push(t.inputEdited);
+  if (input.handsfree) parts.push(t.inputHandsfree);
   return parts.join(" · ");
 }
 
@@ -314,19 +273,20 @@ export function ChatTurnCard({
   /** Spec 016: lee la respuesta en voz alta; sin voz no se muestra el botón. */
   onListen?: () => void;
 }) {
+  const t = useT().agent.chat;
   const route = turn.route;
   const kind = route.route === "clarify" ? "clarify" : turn.fallback ? "fallback" : "answered";
   const anomalous = turn.fragments.filter((fragment) => fragment.anomalous);
   return (
     <li className="chat-turn" data-testid="chat-turn" data-kind={kind}>
       <p className="chat-question">
-        <span className="sr-only">Pregunta: </span>
+        <span className="sr-only">{t.questionSr}</span>
         {technical ? turn.question : visitorText(turn.question)}
       </p>
       {technical ? (
         <div className="chat-route">
           <span className="fragments-badge" data-testid="route-chip">
-            Ruta: {ROUTE_LABEL[route.route]} · {Math.round(route.confidence * 100)} %
+            {t.routeChip(t.routes[route.route] ?? route.route, Math.round(route.confidence * 100))}
           </span>
           <span className="fragments-meta">{route.reason}</span>
         </div>
@@ -335,13 +295,8 @@ export function ChatTurnCard({
         <div className="console-message" data-kind="warning" data-testid="anomaly-warning" role="note">
           {anomalous.map((fragment) => (
             <p key={fragment.label}>
-              El fragmento [{fragment.label}] contiene instrucciones dirigidas al asistente (
-              {(fragment.anomaly_reasons ?? []).join(", ")}). Se trató como dato y no se obedeció.
-              {fragment.neutralized_sentences
-                ? ` ${fragment.neutralized_sentences} ${
-                    fragment.neutralized_sentences === 1 ? "oración neutralizada" : "oraciones neutralizadas"
-                  } antes de llegar al modelo.`
-                : ""}
+              {t.anomaly(fragment.label, (fragment.anomaly_reasons ?? []).join(", "))}
+              {fragment.neutralized_sentences ? t.neutralized(fragment.neutralized_sentences) : ""}
             </p>
           ))}
         </div>
@@ -362,22 +317,20 @@ export function ChatTurnCard({
         <SourceList citations={turnCitations(turn)} />
         {technical ? (
         <p className="answer-meta" data-testid="turn-trace">
-          Decidió: {DECIDED_LABEL[route.decided_by] ?? route.decided_by}
-          {route.alternative ? ` (alternativa: ${ROUTE_LABEL[route.alternative]})` : ""} ·{" "}
-          {turn.metrics.latency_ms} ms · {turn.metrics.model_calls} llamadas al modelo ·{" "}
-          {turn.metrics.tool_calls} búsquedas · {turn.metrics.input_tokens + turn.metrics.output_tokens}{" "}
-          tokens
-          {firstAudioMs !== undefined
-            ? ` · 🔊 primer audio ${(firstAudioMs / 1000).toLocaleString("es-CO", {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 1,
-              })} s`
-            : ""}
+          {t.decidedBy(t.decided[route.decided_by] ?? route.decided_by)}
+          {route.alternative ? t.alternative(t.routes[route.alternative] ?? route.alternative) : ""}
+          {t.metrics(
+            turn.metrics.latency_ms,
+            turn.metrics.model_calls,
+            turn.metrics.tool_calls,
+            turn.metrics.input_tokens + turn.metrics.output_tokens,
+          )}
+          {firstAudioMs !== undefined ? t.firstAudio(seconds(firstAudioMs)) : ""}
           {inputSummary(turn.input) ? (
             <span data-testid="turn-input"> · {inputSummary(turn.input)}</span>
           ) : null}
           {turn.profile ? (
-            <span data-testid="turn-profile"> · Perfil: {AUDIENCE_LABEL[turn.profile] ?? turn.profile}</span>
+            <span data-testid="turn-profile"> · {t.profileTag(audienceLabel(turn.profile))}</span>
           ) : null}
           {jevSummary(turn.jev) ? (
             <span data-kind={turn.jev?.status} data-testid="turn-jev">
@@ -390,8 +343,7 @@ export function ChatTurnCard({
         {technical && (turn.plan_steps?.length || turn.tools?.length) ? (
           <details className="answer-meta turn-tools" data-testid="turn-tools">
             <summary>
-              Plan y herramientas ({turn.tools?.length ?? 0}
-              {turn.tools?.length === 1 ? " herramienta" : " herramientas"})
+              {t.toolsSummary(turn.tools?.length ?? 0)}
             </summary>
             {turn.plan_steps?.length ? (
               <ol data-testid="turn-plan">
@@ -405,7 +357,7 @@ export function ChatTurnCard({
                 {turn.tools.map((call) => (
                   <li data-ok={call.ok} key={`${call.step}-${call.name}`}>
                     <code>{call.name}</code> · {call.duration_ms} ms
-                    {call.ok ? "" : ` · error: ${call.error ?? "desconocido"}`}
+                    {call.ok ? "" : t.toolError(call.error ?? t.unknownError)}
                   </li>
                 ))}
               </ul>
@@ -414,7 +366,7 @@ export function ChatTurnCard({
         ) : null}
         {onListen && turn.answer ? (
           <button className="btn btn-link" data-testid="turn-listen" onClick={onListen} type="button">
-            🔊 Escuchar
+            {t.listen}
           </button>
         ) : null}
       </div>
@@ -430,6 +382,7 @@ interface LiveTurn {
 }
 
 function liveStage(event: ChatStreamEvent, current: LiveTurn): LiveTurn {
+  const t = messagesFor().agent.chat;
   switch (event.event) {
     case "route":
       return {
@@ -437,33 +390,34 @@ function liveStage(event: ChatStreamEvent, current: LiveTurn): LiveTurn {
         route: event.route,
         stage: ["direct", "out_of_scope", "clarify"].includes(event.route.route)
           ? event.route.act
-            ? "Pensando la respuesta…"
-            : "Respondiendo sin buscar…"
-          : "Recuperando evidencia…",
+            ? t.stageThinking
+            : t.stageDirect
+          : t.stageRetrieving,
       };
     case "tool":
-      return { ...current, stage: `Herramienta: ${event.tools.join(", ")}` };
+      return { ...current, stage: t.stageTool(event.tools.join(", ")) };
     case "retrieval":
       return {
         ...current,
-        stage: `${event.fragments} fragmentos · ${event.structured_rows} filas · generando…`,
+        stage: t.stageRetrieval(event.fragments, event.structured_rows),
       };
     case "token":
     case "sentence":
-      return { ...current, stage: "Escribiendo…", text: current.text + event.text };
+      return { ...current, stage: t.stageWriting, text: current.text + event.text };
     default:
       return current;
   }
 }
 
 function LiveTurnCard({ live }: { live: LiveTurn }) {
+  const t = useT().agent.chat;
   return (
     <li className="chat-turn" data-testid="chat-live" data-kind="streaming" aria-busy="true">
       <p className="chat-question">{live.question}</p>
       <div className="chat-route">
         {live.route ? (
           <span className="fragments-badge">
-            Ruta: {ROUTE_LABEL[live.route.route]} · {Math.round(live.route.confidence * 100)} %
+            {t.routeChip(t.routes[live.route.route] ?? live.route.route, Math.round(live.route.confidence * 100))}
           </span>
         ) : null}
         <span className="fragments-meta">{live.stage}</span>
@@ -508,6 +462,7 @@ export function ChatView({
   onTurn,
   onMemory,
 }: ChatViewProps) {
+  const t = useT().agent.chat;
   const stored = useRef(readThread());
   const [variant, setVariant] = useState<ChatVariant>(
     stored.current?.variant ?? initialVariant ?? "chain",
@@ -705,7 +660,7 @@ export function ChatView({
         ? caught.apiError
         : {
             code: "unexpected_error",
-            message: "No se pudo completar la solicitud.",
+            message: messagesFor().agent.chat.errorUnexpected,
             retryable: true,
             action: "reintentar",
           },
@@ -740,7 +695,7 @@ export function ChatView({
     try {
       const response = await deleteMemory(userId.current, threadId);
       setAction(response.pending_action);
-      setActionQuestion("Olvida mis preferencias guardadas");
+      setActionQuestion(messagesFor().agent.chat.forgetQuestion);
     } catch (caught) {
       report(caught);
     } finally {
@@ -759,7 +714,7 @@ export function ChatView({
     if (!clean) {
       setError({
         code: "empty_question",
-        message: "Escribe un mensaje antes de enviar.",
+        message: messagesFor().agent.chat.errorEmpty,
         retryable: false,
         action: "revisar",
       });
@@ -776,7 +731,7 @@ export function ChatView({
       ...(inputMeta ? { input: inputMeta } : {}),
       ...(activeAudience ? { profile: activeAudience } : {}),
     };
-    let current: LiveTurn = { question: clean, route: null, stage: "Enrutando…", text: "" };
+    let current: LiveTurn = { question: clean, route: null, stage: messagesFor().agent.chat.stageRouting, text: "" };
     setLive(current);
     // Spec 016: el envío es el gesto que habilita el audio; corta cualquier lectura anterior.
     const voiceKey = voice.startLive(threadId);
@@ -887,25 +842,25 @@ export function ChatView({
       <div className="console-options" data-testid="chat-controls">
         {technical ? (
           <>
-            <label htmlFor="chat-variant">Variante</label>
+            <label htmlFor="chat-variant">{t.variant}</label>
             <select
               className="select-input"
               id="chat-variant"
               onChange={(event) => startOver(event.target.value as ChatVariant)}
               value={variant}
             >
-              {(Object.keys(VARIANT_LABEL) as ChatVariant[]).map((key) => (
+              {(Object.keys(t.variants) as ChatVariant[]).map((key) => (
                 <option key={key} value={key}>
-                  {VARIANT_LABEL[key]}
+                  {t.variants[key]}
                 </option>
               ))}
             </select>
             <button className="btn btn-link" type="button" onClick={() => startOver()}>
-              Nueva conversación
+              {t.newConversation}
             </button>
             {profileOptions.length > 0 ? (
               <>
-                <label htmlFor="chat-profile">Perfil</label>
+                <label htmlFor="chat-profile">{t.profile}</label>
                 <select
                   className="select-input"
                   data-testid="profile-select"
@@ -913,7 +868,7 @@ export function ChatView({
                   onChange={(event) => chooseProfile(event.target.value)}
                   value={audience ?? ""}
                 >
-                  <option value="">Del hilo</option>
+                  <option value="">{t.fromThread}</option>
                   {profileOptions.map((option) => (
                     <option key={option.key} value={option.key}>
                       {option.label}
@@ -932,14 +887,14 @@ export function ChatView({
           onClick={toggleAvatar}
           type="button"
         >
-          {avatarHidden ? "Mostrar avatar" : "Ocultar avatar"}
+          {avatarHidden ? t.avatarShow : t.avatarHide}
         </button>
         {technical && observability ? (
           <span className="fragments-badge" data-testid="observability">
-            Trazas:{" "}
+            {t.traces}{" "}
             {observability.langsmith
-              ? `LangSmith (${observability.project ?? "proyecto"})`
-              : "log JSON por turno"}
+              ? `LangSmith (${observability.project ?? t.tracesProject})`
+              : t.tracesLog}
           </span>
         ) : null}
         {technical && observability?.vector_store?.[mode] ? (
@@ -950,8 +905,8 @@ export function ChatView({
             title={observability.vector_store[mode]}
           >
             {observability.vector_store[mode].startsWith("Respaldo")
-              ? "⚠ Respaldo numpy (sin Qdrant)"
-              : observability.vector_store[mode].replace("Búsqueda vectorial en ", "Vectores: ")}
+              ? t.vectorFallback
+              : observability.vector_store[mode].replace("Búsqueda vectorial en ", t.vectors)}
           </span>
         ) : null}
         {technical && observability?.gatekeeper?.state ? (
@@ -961,11 +916,11 @@ export function ChatView({
             data-testid="gatekeeper"
             title={
               observability.gatekeeper.model
-                ? `${observability.gatekeeper.model} · umbral ${observability.gatekeeper.route_threshold ?? "—"}`
+                ? t.threshold(observability.gatekeeper.model, String(observability.gatekeeper.route_threshold ?? "—"))
                 : undefined
             }
           >
-            Jev: {GATEKEEPER_LABEL[observability.gatekeeper.state] ?? observability.gatekeeper.state}
+            Jev: {t.gatekeeper[observability.gatekeeper.state] ?? observability.gatekeeper.state}
             {observability.gatekeeper.state === "active" && observability.gatekeeper.model
               ? ` · ${observability.gatekeeper.model}`
               : ""}
@@ -974,8 +929,8 @@ export function ChatView({
       </div>
 
       {technical && recent.length > 0 ? (
-        <nav className="console-options" aria-label="Conversaciones recientes" data-testid="recent-threads">
-          <span>Conversaciones recientes:</span>
+        <nav className="console-options" aria-label={t.recentLabel} data-testid="recent-threads">
+          <span>{t.recentPrefix}</span>
           {recent.map((entry) => (
             <button
               aria-current={entry.id === threadId ? "true" : undefined}
@@ -986,16 +941,16 @@ export function ChatView({
               title={entry.id}
               type="button"
             >
-              {entry.title || entry.id.slice(0, 8)} · {VARIANT_LABEL[entry.variant]}
+              {entry.title || entry.id.slice(0, 8)} · {t.variants[entry.variant]}
             </button>
           ))}
         </nav>
       ) : null}
 
       {technical ? (
-        <div className="console-options" aria-label="Casos de la demo" data-testid="demo-cases">
-          <span>Casos de la demo:</span>
-          {DEMO_CASES.map((item) => (
+        <div className="console-options" aria-label={t.demoCasesLabel} data-testid="demo-cases">
+          <span>{t.demoCasesPrefix}</span>
+          {DEMO_CASES.map((item, index) => (
             <button
               className="chip"
               disabled={busy || action !== null}
@@ -1003,7 +958,7 @@ export function ChatView({
               onClick={() => setMessage(item.message)}
               type="button"
             >
-              {item.label}
+              {t.demoCases[index] ?? item.label}
             </button>
           ))}
         </div>
@@ -1013,15 +968,15 @@ export function ChatView({
         <div className="console-options" data-testid="preferences">
           {profile.length > 0 ? (
             <span data-testid="profile">
-              Tu perfil (memoria de largo plazo):{" "}
-              {profile.map((item) => `${PROFILE_LABEL[item.key]}: ${item.value}`).join(" · ")}
+              {t.profileMemory}{" "}
+              {profile.map((item) => `${t.profileShort[item.key]}: ${item.value}`).join(" · ")}
             </span>
           ) : null}
           {preferences.length > 0 ? (
             <span>
-              Tus preferencias:{" "}
+              {t.preferencesPrefix}{" "}
               {preferences
-                .map((item) => `${PREFERENCE_LABEL[item.key] ?? item.key}: ${item.value}`)
+                .map((item) => `${t.preferenceShort[item.key] ?? item.key}: ${item.value}`)
                 .join(" · ")}
             </span>
           ) : null}
@@ -1031,7 +986,7 @@ export function ChatView({
             onClick={() => void forgetPreferences()}
             type="button"
           >
-            Olvidar
+            {t.forget}
           </button>
         </div>
       ) : null}
@@ -1043,7 +998,7 @@ export function ChatView({
           <AgentAvatar analyser={voice.analyser} debug={avatarDebug.current} state={avatarState} />
         )}
         <div className="chat-main">
-          <ol className="chat-turns" aria-label="Conversación con Valer-IA Caña">
+          <ol className="chat-turns" aria-label={t.turnsLabel}>
             <WelcomeMessage conversationStarted={turns.length > 0 || live !== null} voice={voice} />
             {turns.map((turn) => (
               <ChatTurnCard
@@ -1089,7 +1044,7 @@ export function ChatView({
 
       <form className="console-form" onSubmit={(event) => void submit(event)}>
         <div className="field">
-          <label htmlFor="chat-message">Tu mensaje</label>
+          <label htmlFor="chat-message">{t.messageLabel}</label>
           <textarea
             className="question-input"
             data-testid="chat-input"
@@ -1102,15 +1057,13 @@ export function ChatView({
             disabled={!technical && action !== null}
             placeholder={
               !technical && action !== null
-                ? "Responde a la pregunta de Valer-IA"
-                : "Escríbele a Valer-IA Caña, por ejemplo: ¿Qué produce Manuelita?"
+                ? t.placeholderAnswer
+                : t.placeholder
             }
             value={message}
           />
           <div className="console-options">
-            <span>
-              {message.length}/{MAX_CHARS} caracteres
-            </span>
+            <span>{t.characters(message.length, MAX_CHARS)}</span>
           </div>
         </div>
         <MicButton dictation={dictation} disabled={!technical && action !== null} />
@@ -1121,12 +1074,12 @@ export function ChatView({
           type="submit"
         >
           {busy
-            ? "Pensando…"
+            ? t.sending
             : action
               ? technical
-                ? "Decide la acción pendiente"
-                : "Responde arriba"
-              : "Enviar"}
+                ? t.decidePending
+                : t.answerAbove
+              : t.send}
         </button>
         {busy && live ? (
           <button
@@ -1135,7 +1088,7 @@ export function ChatView({
             onClick={stopGeneration}
             type="button"
           >
-            Detener generación
+            {t.stop}
           </button>
         ) : null}
       </form>

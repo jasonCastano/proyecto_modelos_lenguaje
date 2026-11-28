@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { PITCH_ERROR, PITCH_SESSION_KEY, PitchVideo } from "../components/home/PitchVideo";
 import { PITCH_TRANSCRIPT } from "../data/pitch";
+import { setLanguage } from "../i18n";
 import { resetPlatform } from "../lib/platform";
 import { Home } from "../pages/Home";
 
@@ -201,5 +202,31 @@ describe("PitchVideo: lo que desarma la primera interacción", () => {
     fireEvent.pointerDown(document.body);
     expect(videoOf(container).muted).toBe(true);
     expect(play).not.toHaveBeenCalled();
+  });
+});
+
+describe("PitchVideo en inglés (spec 039, US4)", () => {
+  it("usa el video, los subtítulos, la declaración y la transcripción en inglés", () => {
+    setLanguage("en");
+    const { container } = render(<PitchVideo />);
+    const video = videoOf(container);
+    expect(video.getAttribute("src")).toBe("/media/pitch-valeria.en.mp4");
+    expect(video.getAttribute("poster")).toBe("/media/pitch-valeria.en.webp");
+    const track = container.querySelector("track") as HTMLTrackElement;
+    expect(track.getAttribute("src")).toBe("/media/pitch-valeria.en.vtt");
+    expect(track.getAttribute("srclang")).toBe("en");
+    expect(screen.getByText(/AI-generated video/)).toBeInTheDocument();
+    const details = container.querySelector(".pitch__transcript") as HTMLElement;
+    expect(within(details).getAllByRole("listitem")[0]).toHaveTextContent(
+      "Manuelita began in 1864",
+    );
+  });
+
+  it("al cambiar a español vuelve a la versión española", () => {
+    setLanguage("en");
+    const { container } = render(<PitchVideo />);
+    act(() => setLanguage("es"));
+    expect(videoOf(container).getAttribute("src")).toBe("/media/pitch-valeria.mp4");
+    expect(container.querySelector("track")?.getAttribute("srclang")).toBe("es");
   });
 });

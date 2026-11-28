@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { useRag } from "../hooks/useRag";
+import { useT } from "../i18n";
 import type { HealthStatus } from "../lib/types";
 import { AnswerPanel } from "./AnswerPanel";
 import { ChatView } from "./ChatView";
@@ -10,6 +11,7 @@ import { TaskTabs } from "./TaskTabs";
 
 export function RagConsole({ health }: { health: HealthStatus | null }) {
   const rag = useRag();
+  const e = useT().evidence;
   const [question, setQuestion] = useState("");
   const [pack, setPack] = useState<"8000" | "32000">("8000");
   const [limit, setLimit] = useState(12);
@@ -25,12 +27,12 @@ export function RagConsole({ health }: { health: HealthStatus | null }) {
           : "waiting";
   const statusText =
     rag.mode === "demo"
-      ? "Modo demostración"
+      ? e.statusDemo
       : health?.ok
-        ? "Proveedor listo"
+        ? e.statusReady
         : health
-          ? "Requiere atención"
-          : "Conectando";
+          ? e.statusWarning
+          : e.statusWaiting;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,11 +40,11 @@ export function RagConsole({ health }: { health: HealthStatus | null }) {
     if (rag.task === "qa") {
       const clean = question.trim();
       if (!clean) {
-        setFormError("Escribe una pregunta antes de enviar.");
+        setFormError(e.errorEmptyQuestion);
         return;
       }
       if (clean.length > 500) {
-        setFormError("La pregunta supera 500 caracteres.");
+        setFormError(e.errorLongQuestion);
         return;
       }
       void rag.ask(clean);
@@ -60,14 +62,11 @@ export function RagConsole({ health }: { health: HealthStatus | null }) {
       <div className="console-frame" data-testid="rag-console">
         <div className="console-head">
           <div>
-            <p className="console-kicker">Consulta el corpus</p>
+            <p className="console-kicker">{e.consoleKicker}</p>
             <h2 className="console-title" id="console-title">
-              Pregunta como se pregunta en el campo.
+              {e.consoleTitle}
             </h2>
-            <p className="console-subtitle">
-              Tres tareas y una conversación, una misma regla: responder solo con evidencia y citar
-              la fuente. Si el corpus no alcanza, la interfaz lo dice.
-            </p>
+            <p className="console-subtitle">{e.consoleSubtitle}</p>
           </div>
           <span className="console-status" data-state={statusState}>
             {statusText}
@@ -95,40 +94,40 @@ export function RagConsole({ health }: { health: HealthStatus | null }) {
           <form className="console-form" onSubmit={submit}>
             {rag.task === "qa" ? (
               <div className="field">
-                <label htmlFor="question">Tu pregunta</label>
+                <label htmlFor="question">{e.questionLabel}</label>
                 <textarea
                   className="question-input"
                   data-testid="question-input"
                   id="question"
                   maxLength={500}
                   onChange={(event) => setQuestion(event.target.value)}
-                  placeholder="¿Qué productos ofrece Manuelita?"
+                  placeholder={e.questionPlaceholder}
                   value={question}
                 />
                 <div className="console-options">
-                  <span>{question.length}/500 caracteres</span>
+                  <span>{e.questionCount(question.length)}</span>
                 </div>
               </div>
             ) : null}
 
             {rag.task === "summary" ? (
               <div className="field">
-                <label htmlFor="pack">Paquete de contexto</label>
+                <label htmlFor="pack">{e.packLabel}</label>
                 <select
                   className="select-input"
                   id="pack"
                   onChange={(event) => setPack(event.target.value as "8000" | "32000")}
                   value={pack}
                 >
-                  <option value="8000">8.000 tokens · lectura completa</option>
-                  <option value="32000">32.000 tokens · contexto amplio</option>
+                  <option value="8000">{e.pack8000}</option>
+                  <option value="32000">{e.pack32000}</option>
                 </select>
               </div>
             ) : null}
 
             {rag.task === "faq" ? (
               <div className="field">
-                <label htmlFor="limit">Número de preguntas</label>
+                <label htmlFor="limit">{e.limitLabel}</label>
                 <select
                   className="select-input"
                   id="limit"
@@ -137,7 +136,7 @@ export function RagConsole({ health }: { health: HealthStatus | null }) {
                 >
                   {Array.from({ length: 11 }, (_, index) => index + 10).map((value) => (
                     <option key={value} value={value}>
-                      {value} preguntas
+                      {e.limitOption(value)}
                     </option>
                   ))}
                 </select>
@@ -151,12 +150,12 @@ export function RagConsole({ health }: { health: HealthStatus | null }) {
               type="submit"
             >
               {rag.status === "submitting"
-                ? "Consultando…"
+                ? e.submitting
                 : rag.task === "qa"
-                  ? "Preguntar"
+                  ? e.submitQa
                   : rag.task === "summary"
-                    ? "Generar resumen"
-                    : "Generar FAQ"}
+                    ? e.submitSummary
+                    : e.submitFaq}
             </button>
           </form>
         ) : null}
@@ -181,7 +180,7 @@ export function RagConsole({ health }: { health: HealthStatus | null }) {
 
         {rag.task === "faq" && rag.status === "submitting" ? (
           <div className="console-message" role="status">
-            Generando preguntas con evidencia…
+            {e.faqGenerating}
           </div>
         ) : null}
       </div>

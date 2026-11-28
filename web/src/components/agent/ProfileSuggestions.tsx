@@ -1,5 +1,6 @@
 /** Consultas de ejemplo del perfil activo (spec 026, FR-009): quedan en el campo para revisarlas. */
 import { audienceCard } from "../../data/profileSuggestions";
+import { useLanguage, useT } from "../../i18n";
 
 interface ProfileSuggestionsProps {
   audience: string;
@@ -8,11 +9,12 @@ interface ProfileSuggestionsProps {
 }
 
 export function ProfileSuggestions({ audience, disabled, onPick }: ProfileSuggestionsProps) {
-  const card = audienceCard(audience);
+  const t = useT();
+  const card = audienceCard(audience, useLanguage().language);
   return (
     <section aria-labelledby="suggestions-title" className="side-panel">
       <h2 className="panel-title" id="suggestions-title">
-        Para empezar como {card.label.toLowerCase().replace("b2b", "B2B")}
+        {t.agent.suggestions.title(card.label)}
       </h2>
       <ul className="suggestions">
         {card.suggestions.map((text) => (

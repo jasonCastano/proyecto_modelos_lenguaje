@@ -7,6 +7,8 @@
 import type { KeyboardEvent } from "react";
 
 import { audienceCard } from "../../data/profileSuggestions";
+import { useLanguage, useT } from "../../i18n";
+import { audienceLabel } from "../../lib/platform";
 import type { ProfileOption } from "../../lib/types";
 import { PRODUCT_GLYPHS } from "../brand/ProductGlyphs";
 
@@ -19,6 +21,8 @@ interface ProfilePickerProps {
 const KEYS = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
 
 export function ProfilePicker({ options, value, onChange }: ProfilePickerProps) {
+  const t = useT();
+  const { language } = useLanguage();
   function move(event: KeyboardEvent<HTMLDivElement>) {
     if (!KEYS.includes(event.key) || options.length === 0) return;
     event.preventDefault();
@@ -38,14 +42,14 @@ export function ProfilePicker({ options, value, onChange }: ProfilePickerProps) 
 
   return (
     <div
-      aria-label="Perfil con el que te atiende el agente"
+      aria-label={t.agent.picker.label}
       className="profile-picker"
       onKeyDown={move}
       role="radiogroup"
     >
       {options.map((option) => {
         const checked = option.key === value;
-        const card = audienceCard(option.key);
+        const card = audienceCard(option.key, language);
         const Glyph = PRODUCT_GLYPHS[card.glyph];
         return (
           <button
@@ -60,7 +64,7 @@ export function ProfilePicker({ options, value, onChange }: ProfilePickerProps) 
             type="button"
           >
             <Glyph className="profile-picker__glyph" size={22} />
-            <span className="profile-picker__name">{option.label}</span>
+            <span className="profile-picker__name">{language === "es" ? option.label : audienceLabel(option.key)}</span>
             <span className="profile-picker__for">{card.forWhom}</span>
           </button>
         );

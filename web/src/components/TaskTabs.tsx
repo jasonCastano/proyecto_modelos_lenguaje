@@ -1,11 +1,7 @@
+import { useT } from "../i18n";
 import type { TaskKind } from "../lib/types";
 
-const tabs: Array<{ id: TaskKind; label: string; hint: string }> = [
-  { id: "qa", label: "Consulta", hint: "Pregunta al corpus" },
-  { id: "summary", label: "Resumen", hint: "Sintetiza el paquete" },
-  { id: "faq", label: "FAQ", hint: "Preguntas frecuentes" },
-  { id: "chat", label: "Conversación", hint: "Hilo con memoria y enrutador" },
-];
+const TAB_IDS: TaskKind[] = ["qa", "summary", "faq", "chat"];
 
 export function TaskTabs({
   task,
@@ -14,8 +10,10 @@ export function TaskTabs({
   task: TaskKind;
   onChange: (task: TaskKind) => void;
 }) {
+  const e = useT().evidence;
+  const tabs = TAB_IDS.map((id) => ({ id, ...e.tabs[id] }));
   return (
-    <div className="task-tabs" role="tablist" aria-label="Tareas del asistente">
+    <div className="task-tabs" role="tablist" aria-label={e.tabsLabel}>
       {tabs.map((tab) => (
         <button
           aria-selected={task === tab.id}

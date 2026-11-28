@@ -52,11 +52,18 @@ def parse_citations(block: str) -> list[dict[str, Any]]:
 
 
 @lru_cache(maxsize=2)
-def load_welcome(project_root: Path | None = None) -> dict[str, Any]:
-    """Texto, versión y citas de la bienvenida (no lee el oro: las citas vienen declaradas)."""
+def load_welcome(project_root: Path | None = None, language: str = "es") -> dict[str, Any]:
+    """Texto, versión y citas de la bienvenida (no lee el oro: las citas vienen declaradas).
+
+    Spec 039: con ``language="en"`` usa ``text_en`` y ``assistant_en`` (mismas citas); si faltan,
+    queda el español.
+    """
     version, sections = load_sections("welcome", project_root=project_root)
-    text = sections.get("text", "").strip()
-    assistant = sections.get("assistant", "").strip()
+    suffix = "_en" if language == "en" and sections.get("text_en") else ""
+    text = sections.get(f"text{suffix}", "").strip()
+    assistant = (
+        sections.get(f"assistant{suffix}", "").strip() or sections.get("assistant", "").strip()
+    )
     declared = parse_citations(sections.get("citations", ""))
     if not text or not assistant or not declared:
         raise TaskError("invalid_config", "prompts/welcome.md incompleto.", task="welcome")

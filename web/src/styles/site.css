@@ -325,9 +325,15 @@ a:hover .photo img,
     display: inline-flex;
   }
 
+  /* Spec 039: el `backdrop-filter` de la barra hace que `position: fixed` se mida contra la barra (64 px) y no
+     contra la pantalla; el panel se coloca debajo de la barra con su propio alto y fondo. */
   .site-nav[data-open] .site-nav__links {
-    position: fixed;
-    inset: var(--nav-h) 0 0;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: calc(100svh - var(--nav-h));
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -519,4 +525,65 @@ a:hover .photo img,
 .approval-card .console-kicker {
   color: #9c2f18;
   font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ selector de idioma (spec 039) */
+
+.lang-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--p-ink) 18%, transparent);
+  border-radius: 999px;
+  background: var(--p-bg);
+}
+
+.lang-switch__option {
+  min-width: 40px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--p-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.lang-switch__option:hover {
+  color: var(--p-ink);
+}
+
+.lang-switch__option[aria-pressed="true"] {
+  background: var(--p-action);
+  color: var(--p-action-ink);
+}
+
+/* El selector está siempre en la barra, que se ve en todos los anchos (también con el menú móvil). */
+
+/* Spec 039: con el selector de idioma, la barra completa no cabe entre 1280 y 1439 px en modo demostración;
+   el aviso se acorta (la versión completa sigue para lectores de pantalla y en el título) y la marca no se parte. */
+.site-nav__brand {
+  white-space: nowrap;
+}
+
+.site-nav__demo-short {
+  display: none;
+}
+
+@media (min-width: 1280px) and (max-width: 1439px) {
+  .site-nav__demo-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .site-nav__demo-short {
+    display: inline;
+  }
 }

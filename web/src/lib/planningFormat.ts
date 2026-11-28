@@ -1,29 +1,41 @@
-/** Formato de cifras de planta para la consola (spec 026). Solo formatea: nunca calcula el plan. */
+/**
+ * Formato de cifras de planta para la consola (spec 026). Solo formatea: nunca calcula el plan.
+ * Desde la spec 039 sigue el idioma activo: cifras con `i18n/format.ts` y palabras del diccionario «planning».
+ */
+import { getLanguage, messagesFor, type Language } from "../i18n";
+import { formatNumber } from "../i18n/format";
 import type { ProductName } from "./types";
 
-const integer = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
-const oneDecimal = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
-
-export function fmt(value: number, decimals: 0 | 1 = 0): string {
-  return (decimals ? oneDecimal : integer).format(value);
+export function fmt(value: number, decimals: 0 | 1 = 0, language: Language = getLanguage()): string {
+  return formatNumber(value, language, { maximumFractionDigits: decimals });
 }
 
 /** Signo explícito con menos tipográfico: «+2,1» o «−320». */
-export function signed(value: number, decimals: 0 | 1 = 0): string {
+export function signed(
+  value: number,
+  decimals: 0 | 1 = 0,
+  language: Language = getLanguage(),
+): string {
   const rounded = decimals ? Math.round(value * 10) / 10 : Math.round(value);
   if (rounded === 0) return "0";
-  return `${rounded > 0 ? "+" : "−"}${fmt(Math.abs(rounded), decimals)}`;
+  return `${rounded > 0 ? "+" : "−"}${fmt(Math.abs(rounded), decimals, language)}`;
 }
 
-export function millions(value: number): string {
-  return `COP ${fmt(value / 1_000_000)} millones`;
+export function millions(value: number, language: Language = getLanguage()): string {
+  return messagesFor(language).planning.millions(fmt(value / 1_000_000, 0, language));
 }
 
-export const PRODUCT_LABEL: Record<ProductName, string> = {
-  sugar: "Azúcar",
-  ethanol: "Etanol",
-  power: "Energía exportada",
-};
+export function productLabel(product: ProductName, language: Language = getLanguage()): string {
+  return messagesFor(language).planning.products[product];
+}
+
+export function areaLabel(area: string, language: Language = getLanguage()): string | undefined {
+  return messagesFor(language).planning.areas[area];
+}
+
+export function scenarioLabel(field: string, language: Language = getLanguage()): string {
+  return messagesFor(language).planning.scenarioLabels[field];
+}
 
 export const PRODUCT_UNIT: Record<ProductName, string> = {
   sugar: "t",
@@ -31,40 +43,25 @@ export const PRODUCT_UNIT: Record<ProductName, string> = {
   power: "MWh",
 };
 
-export const AREA_LABEL: Record<string, string> = {
-  molino: "Molienda",
-  destileria: "Destilería",
-  caldera: "Calderas",
-  turbogenerador: "Turbogenerador",
-};
-
-export const SCENARIO_LABEL: Record<string, string> = {
-  cane_delta_pct: "Caña disponible",
-  cane_quality: "Calidad de la caña (pol %)",
-  price_sugar_pct: "Precio del azúcar",
-  price_ethanol_pct: "Precio del etanol",
-  price_power_pct: "Precio de la energía",
-  steam_limit: "Vapor máximo (t/semana)",
-};
-
 /** Texto del escenario para «Explicar con el agente» (mismos parámetros que la consola). */
-export function describeScenario(input: object): string {
+export function describeScenario(input: object, language: Language = getLanguage()): string {
+  const t = messagesFor(language).planning.describe;
   const scenario = input as Record<string, unknown>;
   const parts: string[] = [];
   const pct = (key: string, label: string) => {
     const value = scenario[key];
-    if (typeof value === "number") parts.push(`${label} ${signed(value, 1)} %`);
+    if (typeof value === "number") parts.push(t.pct(label, signed(value, 1, language)));
   };
-  pct("cane_delta_pct", "caña");
+  pct("cane_delta_pct", t.cane);
   if (typeof scenario.cane_quality === "number") {
-    parts.push(`calidad ${fmt(scenario.cane_quality, 1)} pol`);
+    parts.push(t.quality(fmt(scenario.cane_quality, 1, language)));
   }
-  pct("price_sugar_pct", "precio del azúcar");
-  pct("price_ethanol_pct", "precio del etanol");
-  pct("price_power_pct", "precio de la energía");
+  pct("price_sugar_pct", t.sugarPrice);
+  pct("price_ethanol_pct", t.ethanolPrice);
+  pct("price_power_pct", t.powerPrice);
   if (typeof scenario.steam_limit === "number") {
-    parts.push(`vapor máximo ${fmt(scenario.steam_limit)} t`);
+    parts.push(t.steam(fmt(scenario.steam_limit, 0, language)));
   }
-  if (scenario.prioritize === "power") parts.push("priorizando energía");
-  return parts.length ? parts.join(", ") : "la caña y los precios de la semana";
+  if (scenario.prioritize === "power") parts.push(t.prioritizePower);
+  return parts.length ? parts.join(", ") : t.empty;
 }
